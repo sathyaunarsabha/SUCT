@@ -1,0 +1,17 @@
+meeting_defaults:
+  timezone: Asia/Kolkata
+  duration_minutes: 120
+  waiting_room: false
+  join_before_host: false
+  require_passcode: true
+  passcode: null          # null = let Zoom generate one when required
+  approval_type: 1        # 1 = manual approval; only app-added users are auto-approved
+  registration_type: 1
+  send_registration_emails: false
+  allow_multiple_devices: false
+
+alias_email:
+  # Available placeholders: {user_id} and {domain}
+  template: "user-{user_id}@{domain}"
+  # If true, every Zoom registrant uses the alias even when a real email exists.
+  always_use_alias: false

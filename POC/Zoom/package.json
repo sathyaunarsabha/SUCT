@@ -1,0 +1,19 @@
+{
+  "name": "zoom-integrator-poc",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Zoom Integrator POC - FastAPI backend + React frontend",
+  "scripts": {
+    "setup": "npm run setup:backend && npm run setup:frontend",
+    "setup:backend": "cd backend && python -m venv .venv && .venv\\Scripts\\python.exe -m pip install -r requirements-dev.txt",
+    "setup:frontend": "npm --prefix frontend install",
+    "dev": "concurrently -k -n backend,frontend -c blue,magenta \"npm:dev:backend\" \"npm:dev:frontend\"",
+    "dev:backend": "cd backend && .venv\\Scripts\\python.exe -m uvicorn app.main:app --reload --port 8000",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "test:backend": "cd backend && .venv\\Scripts\\python.exe -m pytest",
+    "build:frontend": "npm --prefix frontend run build"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
+}
