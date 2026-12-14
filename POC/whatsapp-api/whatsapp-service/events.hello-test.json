@@ -1,0 +1,35 @@
+{
+  "test.hello_world": {
+    "description": "Meta's ready-made sample template. Use it for the very first test on the test number (no approval needed).",
+    "template": "hello_world",
+    "language": "en_US",
+    "category": "UTILITY",
+    "body_params": []
+  },
+  "donation.receipt": {
+    "description": "TEMPORARY (14 Dec 2026): donation_receipt is still in review at Meta, so donations send Meta's ready-made hello_world instead. Proves 'payment succeeded -> WhatsApp sent'. The donation details are not shown in hello_world. Switch back: set WA_EVENTS_FILE=events.json in .env.",
+    "template": "hello_world",
+    "language": "en_US",
+    "category": "UTILITY",
+    "body_params": []
+  },
+  "payment.received": {
+    "description": "Receipt for any other payment (room booking, fees, subscription). 'purpose' says what it was for.",
+    "template": "payment_received",
+    "language": "en",
+    "category": "UTILITY",
+    "body_params": [
+      "name",
+      "amount",
+      "purpose",
+      "reference_no"
+    ]
+  },
+  "zoom.enrolled": {
+    "description": "Sent after the payment gateway confirms a Zoom class fee (yearly membership). PLACEHOLDER: uses Meta's hello_world until a real 'zoom_enrolled' template (name, batch, amount, valid till, personal join link) is approved. Data sent: member_name, batch, amount, reference_no, paid_on.",
+    "template": "hello_world",
+    "language": "en_US",
+    "category": "UTILITY",
+    "body_params": []
+  }
+}
