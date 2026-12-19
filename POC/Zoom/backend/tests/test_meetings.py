@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
-from app.presenters import join_url_with_display_name
+from app.presenters import join_url_with_display_name, to_browser_join_url
 
 
 def _create_meeting(client: TestClient, payload: dict[str, object]) -> dict[str, object]:
@@ -61,6 +61,7 @@ def test_add_and_remove_participants(
     assert by_user["1001"]["join_url"] != by_user["1002"]["join_url"]
     assert "un=Asha+Rao" in by_user["1001"]["join_url"]
     assert "un=Vikram+Shah" in by_user["1002"]["join_url"]
+    assert by_user["1001"]["browser_join_url"] == by_user["1001"]["join_url"]
     assert all(item["status"] == "approved" for item in participants)
 
     # Adding again returns the existing mapping rather than a new registrant.
@@ -152,3 +153,17 @@ def test_join_url_display_name_keeps_existing_token() -> None:
     again = join_url_with_display_name(url, "Different", "Name")
     assert "un=Asha+Rao" in again
     assert "Different" not in again
+
+
+def test_browser_join_url_uses_zoom_web_client() -> None:
+    url = to_browser_join_url(
+        "https://us02web.zoom.us/w/123?tk=token-value&pwd=pass&un=Asha+Rao"
+    )
+    assert url == (
+        "https://app.zoom.us/wc/123/join?tk=token-value&pwd=pass&un=Asha+Rao"
+    )
+
+    # Mock and already-browser links are left untouched.
+    mock = "https://zoom.mock/j/9000000001/registrant?pwd=mock"
+    assert to_browser_join_url(mock) == mock
+    assert to_browser_join_url(url) == url

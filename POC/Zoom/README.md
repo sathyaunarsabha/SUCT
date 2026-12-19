@@ -224,14 +224,28 @@ Zoom recognizes the host account and shows your host name, with an option to rec
 host role. That is expected Zoom identity behavior and cannot be overridden by the app: a
 signed-in host is always the host.
 
-To verify the registrant identity:
+This is especially easy to hit on a phone. The Zoom mobile app uses whichever Zoom account
+is signed in on that device. Opening a link in the app (or tapping “Join from Zoom Workplace
+app”) uses that account. Choosing “continue without signing in” on a web page does **not**
+sign out the app, so a host account stored on the phone can still join as host and offer
+“Reclaim host”.
 
-1. Open the participant link in a private/incognito window, or on another device/browser,
-   and do not sign in to Zoom as the host.
+Use the participant’s **Browser** button in the meeting page to open Zoom's web client
+directly. The web client keeps the registrant `tk` token and pre-fills the registered name:
+
+```
+https://app.zoom.us/wc/<meeting>/join?tk=...&pwd=...&un=<registered name>
+```
+
+The API returns this as `browser_join_url` alongside the normal `join_url`. To confirm the
+registrant identity:
+
+1. Use the **Browser** button, or open the participant link in a private/incognito window
+   on a device that is not signed in to Zoom as the host.
 2. Or use a dedicated licensed Zoom user as `ZOOM_HOST_USER_ID`, separate from the account
    you use to test joins.
-3. When not signed in, the link carries the registrant token and the app also adds a `un`
-   display-name hint, so the registered name is used.
+3. If you must use the Zoom app, sign out of the host account in the app first (or remove
+   that account from the device), then join the registrant link.
 
 If the host must also join as an attendee, Zoom will still show the host identity for that
 account. That is a Zoom account-level rule, not a bug in the link.
@@ -248,6 +262,8 @@ as requested; it can be enabled per meeting.
 ## Unique links and alias emails
 
 - Every registrant gets a different `join_url` from Zoom (mocked in mock mode).
+- The API also returns `browser_join_url`, which opens the same registrant token in Zoom's
+  web client (`/wc/.../join`) without handing off to the signed-in app account.
 - The API adds a `un` display-name hint built from the user's first and last name, so a
   signed-out guest sees the registered participant name.
 - If a user has an email, it is used for the Zoom registration.

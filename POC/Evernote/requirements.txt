@@ -1,0 +1,2 @@
+# MCP SDK 2.x: OAuth DCR/PKCE is provided by OAuthClientProvider.
+mcp>=2,<3

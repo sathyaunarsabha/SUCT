@@ -1,0 +1,10 @@
+# Credentials and runtime state — never commit
+.secrets.json
+work/
+*.enex
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/

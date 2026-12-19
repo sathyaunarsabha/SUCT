@@ -37,6 +37,7 @@ export interface Participant {
   email: string | null
   registrant_email: string
   join_url: string
+  browser_join_url: string
   status: string
   created_at: string
 }

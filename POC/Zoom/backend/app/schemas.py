@@ -83,6 +83,7 @@ class ParticipantOut(BaseModel):
     email: str | None = None
     registrant_email: str
     join_url: str
+    browser_join_url: str
     status: str
     created_at: datetime
 

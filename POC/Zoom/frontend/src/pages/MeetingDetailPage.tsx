@@ -204,15 +204,23 @@ export function MeetingDetailPage() {
 
       {configQuery.data && !configQuery.data.zoom_mock ? (
         <div className="alert warning">
-          <strong>Testing a participant join link</strong>
+          <strong>Use a browser to verify a participant join</strong>
           <ul>
-            <li>Open a participant link in a private/incognito window, or sign out of Zoom first.</li>
             <li>
-              If you are signed in as the meeting host, Zoom will show your host name and offer
-              “Reclaim host”. That is Zoom account identity, not the participant link.
+              The <strong>Browser</strong> button opens Zoom’s web client with the registrant token, so the
+              registered name is used when the browser is not signed in to Zoom.
             </li>
             <li>
-              Share only each participant’s own link. The unique token in it identifies that
+              The Zoom desktop or mobile app uses whichever account is signed in on that device. If
+              the host account is signed in, Zoom joins as host and offers “Reclaim host”. Choosing
+              “continue without signing in” on a web page does not sign out the app.
+            </li>
+            <li>
+              To test a normal attendee join, sign out of the Zoom app or use a device/browser that
+              is not signed in as the host.
+            </li>
+            <li>
+              Share each participant’s own link. The unique <code>tk</code> token identifies their
               registration.
             </li>
           </ul>
@@ -274,15 +282,17 @@ export function MeetingDetailPage() {
                       <td>
                         <div className="row-actions">
                           <CopyButton value={participant.join_url} />
-                          <a
-                            className="button small ghost"
-                            href={participant.join_url}
-                            target="_blank"
-                            rel="noreferrer"
-                            title="Open in a private window while signed out of Zoom to join as this registrant"
-                          >
-                            Open
-                          </a>
+                          {participant.browser_join_url !== participant.join_url ? (
+                            <a
+                              className="button small ghost"
+                              href={participant.browser_join_url}
+                              target="_blank"
+                              rel="noreferrer"
+                              title="Open Zoom's web client with this registrant token (joins with the registered name when not signed in as host)"
+                            >
+                              Browser
+                            </a>
+                          ) : null}
                           <button
                             type="button"
                             className="icon-button danger"
