@@ -1,0 +1,6 @@
+user_id,first_name,last_name,email,phone,department
+1001,Asha,Rao,asha.rao@example.com,9876543210,Engineering
+1002,Vikram,Shah,,9876543211,Operations
+1003,Neha,Gupta,neha.gupta@example.com,,Finance
+1004,Arjun,Menon,,,Support
+1005,Priya,Nair,priya.nair@example.com,,Human Resources

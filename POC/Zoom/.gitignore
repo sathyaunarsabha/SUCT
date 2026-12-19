@@ -1,0 +1,36 @@
+# Local tooling / runtimes
+.tools/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Local database and uploaded/generated data
+backend/data/*.sqlite3
+backend/data/*.db
+backend/data/*.sqlite3-*
+backend/data/uploads/
+
+# Environment files
+.env
+.env.*
+!backend/.env.example
+!frontend/.env.example
+
+# Node
+node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Logs / editor
+*.log
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

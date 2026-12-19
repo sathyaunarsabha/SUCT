@@ -1,0 +1,456 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Zoom Recording Downloader</title>
+  <style>
+    :root { --bg:#f6f7fb; --card:#fff; --line:#d9deea; --text:#1f2937; --muted:#6b7280; --accent:#0f766e; --danger:#b91c1c; --warn:#b45309; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: Segoe UI, Arial, sans-serif; background:var(--bg); color:var(--text); }
+    .wrap { max-width: 1400px; margin: 0 auto; padding: 20px; }
+    h1 { margin: 0 0 6px; font-size: 28px; }
+    .sub { color: var(--muted); margin-bottom: 18px; }
+    .grid { display:grid; gap:14px; }
+    .cards { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin: 14px 0; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; }
+    .label { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+    .value { font-size:24px; font-weight:700; margin-top:6px; }
+    .small { font-size:13px; color:var(--muted); }
+    .row { display:flex; gap:10px; flex-wrap:wrap; align-items:end; }
+    input, select { padding:10px 12px; border:1px solid #cfd6e4; border-radius:8px; font-size:14px; min-width: 260px; background:#fff; }
+    input[type="text"] { width: min(720px, 100%); }
+    button { padding:10px 14px; border:0; border-radius:8px; background:var(--accent); color:#fff; font-weight:600; cursor:pointer; }
+    button.secondary { background:#475569; }
+    button.warn { background:var(--warn); }
+    button.danger { background:var(--danger); }
+    button:disabled { opacity:.55; cursor:not-allowed; }
+    .toolbar { display:flex; gap:10px; flex-wrap:wrap; margin: 12px 0; }
+    .statusline { margin: 10px 0; color: var(--muted); min-height: 20px; }
+    .error { color: var(--danger); }
+    table { width:100%; border-collapse: collapse; background:var(--card); border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+    th, td { padding:10px 10px; border-bottom:1px solid #edf0f5; text-align:left; vertical-align:top; font-size:13px; }
+    th { background:#f8fafc; color:#475569; position: sticky; top: 0; }
+    .pill { display:inline-block; padding:3px 8px; border-radius:999px; font-size:12px; font-weight:600; background:#e5e7eb; }
+    .pill.pending { background:#fef3c7; color:#92400e; }
+    .pill.downloading { background:#dbeafe; color:#1d4ed8; }
+    .pill.completed { background:#dcfce7; color:#166534; }
+    .pill.verified { background:#ccfbf1; color:#115e59; }
+    .pill.deleted_remote { background:#ede9fe; color:#6d28d9; }
+    .pill.failed { background:#fee2e2; color:#b91c1c; }
+    .progress { width: 160px; height: 10px; background:#e5e7eb; border-radius:999px; overflow:hidden; }
+    .bar { height:100%; background:var(--accent); width:0%; }
+    .path { max-width: 360px; word-break: break-all; color:#334155; }
+    .drives { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+    .drive { padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; cursor:pointer; font-size:13px; }
+    .drive:hover { border-color: var(--accent); }
+    .muted { color: var(--muted); }
+    .banner { padding:10px 12px; border-radius:8px; background:#fff7ed; border:1px solid #fed7aa; color:#9a3412; margin:10px 0; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Zoom Recording Downloader</h1>
+    <div class="sub">Resumable downloads to your local/external drive. Verify files before deleting from Zoom.</div>
+
+    <div class="card">
+      <div class="row">
+        <div>
+          <div class="label">Download location (external HDD / folder)</div>
+          <input id="downloadRoot" type="text" placeholder="Example: D:\ZoomRecordings" />
+          <div class="drives" id="drives"></div>
+          <div class="small" style="margin-top:8px;">Tip: click a drive to fill the path, then edit folder name and Save. Manifest/state is stored on the download drive.</div>
+        </div>
+        <div>
+          <div class="label">Zoom user ID / email (optional)</div>
+          <input id="zoomUserId" type="text" placeholder="Default: host from backend/.env or me" />
+        </div>
+        <div>
+          <div class="label">Delete action (verified only)</div>
+          <select id="deleteAction">
+            <option value="trash">Move to Zoom trash (default)</option>
+            <option value="delete">Delete permanently</option>
+          </select>
+        </div>
+        <div>
+          <button id="saveConfigBtn">Save settings</button>
+        </div>
+      </div>
+      <div class="small" id="configMeta" style="margin-top:10px;"></div>
+    </div>
+
+    <div class="grid cards">
+      <div class="card"><div class="label">Status</div><div class="value" id="runStatus">-</div><div class="small" id="scanStatus"></div></div>
+      <div class="card"><div class="label">Total files</div><div class="value" id="totalCount">0</div><div class="small" id="totalSize"></div></div>
+      <div class="card"><div class="label">Remaining</div><div class="value" id="remainingCount">0</div><div class="small" id="remainingSize"></div></div>
+      <div class="card"><div class="label">Downloaded</div><div class="value" id="downloadedBytes">0 B</div><div class="small" id="speed"></div></div>
+      <div class="card"><div class="label">ETA (remaining)</div><div class="value" id="eta">-</div><div class="small">based on current speed</div></div>
+      <div class="card"><div class="label">Verified / Deleted</div><div class="value" id="verifiedDeleted">0 / 0</div><div class="small">safe to delete only after verify</div></div>
+    </div>
+
+    <div class="toolbar">
+      <button id="scanBtn">Scan Zoom recordings</button>
+      <button id="startBtn">Start / Resume downloads</button>
+      <button id="pauseBtn" class="secondary">Pause</button>
+      <button id="refreshBtn" class="secondary">Refresh</button>
+      <button id="verifyAllBtn" class="warn">Verify all completed</button>
+      <button id="deleteAllBtn" class="danger">Delete all verified from Zoom</button>
+      <select id="filterStatus">
+        <option value="all">All statuses</option>
+        <option value="pending">Pending</option>
+        <option value="downloading">Downloading</option>
+        <option value="completed">Completed</option>
+        <option value="verified">Verified</option>
+        <option value="deleted_remote">Deleted from Zoom</option>
+        <option value="failed">Failed</option>
+      </select>
+    </div>
+
+    <div class="card" style="margin-bottom:12px;">
+      <div class="row" style="align-items:center;">
+        <div>
+          <div class="label">Session</div>
+          <select id="sessionSelect" style="min-width:420px;"></select>
+          <div class="small" id="sessionMeta" style="margin-top:6px;"></div>
+        </div>
+        <div>
+          <button id="newSessionBtn" class="secondary">New session (fresh scan)</button>
+        </div>
+      </div>
+      <div class="small" style="margin-top:8px;">New session shelves the current session?s manifest/status and starts a fresh scan list. Files already downloaded on disk are not deleted.</div>
+    </div>
+
+    <div id="message" class="statusline"></div>
+    <div id="zoomWarning" class="banner" style="display:none;"></div>
+    <div class="small" style="margin:6px 0 10px;">After scanning, the full recording list appears below. When downloads run, progress/speed/ETA update automatically.</div>
+
+    <div style="overflow:auto; max-height: 65vh; border-radius:10px;">
+      <table>
+        <thead>
+          <tr>
+            <th>Meeting / Recording</th>
+            <th>Status</th>
+            <th>Progress</th>
+            <th>Size</th>
+            <th>Local file</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="rows">
+          <tr><td colspan="6" class="muted">No recordings loaded. Save a download location, then click “Scan Zoom recordings”.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let statusTimer = null;
+
+function fmtBytes(bytes) {
+  if (bytes === null || bytes === undefined || isNaN(bytes)) return '-';
+  const units = ['B','KB','MB','GB','TB'];
+  let n = Number(bytes), i = 0;
+  while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
+  return `${n.toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
+}
+function fmtEta(seconds) {
+  if (seconds === null || seconds === undefined) return '-';
+  seconds = Math.max(0, Math.floor(seconds));
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = seconds % 60;
+  if (h > 0) return `${h}h ${m}m`;
+  if (m > 0) return `${m}m ${s}s`;
+  return `${s}s`;
+}
+function esc(s) {
+  return String(s ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+}
+function setMessage(msg, isError=false) {
+  const el = $('message');
+  el.textContent = msg || '';
+  el.className = 'statusline' + (isError ? ' error' : '');
+}
+
+async function api(path, opts={}) {
+  const res = await fetch(path, { headers: {'Content-Type': 'application/json'}, ...opts });
+  const text = await res.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+  if (!res.ok) {
+    const detail = data && data.detail ? data.detail : (typeof data === 'string' ? data : res.statusText);
+    throw new Error(detail || `Request failed (${res.status})`);
+  }
+  return data;
+}
+
+async function loadDrives() {
+  const data = await api('/api/drives');
+  const box = $('drives');
+  box.innerHTML = '';
+  (data.drives || []).forEach(d => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'drive';
+    const free = d.free_bytes != null ? fmtBytes(d.free_bytes) + ' free' : 'size unknown';
+    btn.textContent = `${d.path} ${d.is_system_drive ? '(system)' : ''} - ${free}`;
+    btn.onclick = () => {
+      const current = $('downloadRoot').value.trim();
+      if (!current || /^[A-Za-z]:\\?$/.test(current)) {
+        $('downloadRoot').value = `${d.path}ZoomRecordings`;
+      } else {
+        // replace drive letter
+        $('downloadRoot').value = d.path + current.replace(/^[A-Za-z]:\\?/, '');
+      }
+    };
+    box.appendChild(btn);
+  });
+}
+
+async function loadSessions() {
+  const data = await api('/api/sessions');
+  const sel = $('sessionSelect');
+  const items = data.items || [];
+  sel.innerHTML = '';
+  for (const s of items) {
+    const opt = document.createElement('option');
+    opt.value = s.session_id;
+    const sum = s.summary || {};
+    const total = sum.total_count || 0;
+    opt.textContent = `${s.session_id}${s.is_active ? ' (active)' : ''} - ${total} files`;
+    if (s.is_active) opt.selected = true;
+    sel.appendChild(opt);
+  }
+  const active = items.find(x => x.is_active) || items[0];
+  $('sessionMeta').textContent = active ? `Active session: ${active.session_id} | ${active.manifest_db_path || ''}` : '';
+}
+
+async function loadConfig() {
+  const cfg = await api('/api/config');
+  $('downloadRoot').value = cfg.download_root || '';
+  $('zoomUserId').value = cfg.zoom_user_id || '';
+  $('deleteAction').value = cfg.delete_action || 'trash';
+  $('configMeta').textContent = `Effective Zoom user: ${cfg.zoom_user_effective || '-'} | Session: ${cfg.active_session_id || '-'} | Manifest DB: ${cfg.manifest_db_path || '-'} | Zoom configured: ${cfg.zoom_configured ? 'yes' : 'no'}`;
+  const warn = $('zoomWarning');
+  if (!cfg.zoom_configured) {
+    warn.style.display = 'block';
+    warn.textContent = 'Zoom credentials are not configured. This app reuses POC/Zoom/backend/.env by default. Set ZOOM_ACCOUNT_ID, ZOOM_CLIENT_ID, ZOOM_CLIENT_SECRET (and ZOOM_HOST_USER_ID) there, then restart.';
+  } else if (!cfg.download_root) {
+    warn.style.display = 'block';
+    warn.textContent = 'Select an external HDD/folder download location and click Save settings before scanning or downloading.';
+  } else {
+    warn.style.display = 'none';
+    warn.textContent = '';
+  }
+  await loadSessions();
+}
+
+async function saveConfig() {
+  setMessage('Saving settings...');
+  await api('/api/config', { method:'POST', body: JSON.stringify({
+    download_root: $('downloadRoot').value.trim(),
+    zoom_user_id: $('zoomUserId').value.trim(),
+    delete_action: $('deleteAction').value
+  })});
+  await loadConfig();
+  setMessage('Settings saved.');
+}
+
+function countBy(summary, name) { return (summary.by_status && summary.by_status[name] && summary.by_status[name].count) || 0; }
+
+async function loadStatus() {
+  const s = await api('/api/status');
+  const sum = s.summary || {};
+  $('runStatus').textContent = s.running ? 'Downloading' : (s.scan_status === 'scanning' ? 'Scanning' : 'Idle');
+  const scanLine = s.scan_status === 'scanning'
+    ? `Scanning Zoom recordings... started ${s.scan_started_at || ''}`
+    : (s.scan_error ? `Scan error: ${s.scan_error}` : (s.scan_finished_at ? `Last scan: ${s.scan_finished_at}` : ''));
+  $('scanStatus').textContent = scanLine;
+  $('totalCount').textContent = sum.total_count || 0;
+  $('totalSize').textContent = `Total size: ${fmtBytes(sum.total_size || 0)}`;
+  const remaining = Math.max(0, (sum.total_count || 0) - countBy(sum,'completed') - countBy(sum,'verified') - countBy(sum,'deleted_remote'));
+  $('remainingCount').textContent = remaining;
+  $('remainingSize').textContent = `Remaining bytes (known): ${fmtBytes(sum.remaining_bytes_known || 0)}`;
+  $('downloadedBytes').textContent = fmtBytes(sum.downloaded_bytes || 0);
+  $('speed').textContent = s.speed_bps ? `Speed: ${fmtBytes(s.speed_bps)}/s` : 'Speed: -';
+  $('eta').textContent = fmtEta(s.eta_seconds);
+  $('verifiedDeleted').textContent = `${countBy(sum,'verified')} / ${countBy(sum,'deleted_remote')}`;
+  if (s.last_error) setMessage(`Last error: ${s.last_error}`, true);
+  window.__scanStatus = s.scan_status;
+}
+
+async function loadRecordings() {
+  if (window.__scanStatus === 'scanning') {
+    $('rows').innerHTML = '<tr><td colspan="6" class="muted">Scanning Zoom recordings... please wait.</td></tr>';
+    return;
+  }
+  const filter = $('filterStatus').value;
+  const data = await api('/api/recordings' + (filter && filter !== 'all' ? `?status=${encodeURIComponent(filter)}` : ''));
+  const rows = $('rows');
+  const items = data.items || [];
+  const msg = $('message');
+  if (!msg.className.includes('error') && !msg.textContent.startsWith('Scan complete') && !msg.textContent.startsWith('Download worker') && !msg.textContent.startsWith('Starting') && !msg.textContent.startsWith('Pause') && !msg.textContent.startsWith('Verified') && !msg.textContent.startsWith('Deleting') && !msg.textContent.startsWith('Saving') && !msg.textContent.startsWith('Settings saved') && !msg.textContent.startsWith('New session')) {
+    if (items.length) msg.textContent = `Showing ${items.length} recording file(s).`;
+  }
+  if (!items.length) {
+    rows.innerHTML = '<tr><td colspan="6" class="muted">No recordings found for this session/filter. Click ?Scan Zoom recordings?, or start a new session for a fresh scan.</td></tr>';
+    return;
+  }
+  rows.innerHTML = items.map(r => {
+    const pct = Math.max(0, Math.min(100, r.progress_percent || 0));
+    const size = r.file_size != null ? fmtBytes(r.file_size) : '-';
+    const done = fmtBytes(r.bytes_downloaded || 0);
+    const meeting = `${esc(r.meeting_topic || 'Zoom meeting')}<div class="small">${esc(r.meeting_start || '')} | meeting ${esc(r.meeting_id || '')}</div>`;
+    const rec = `${esc(r.recording_type || '')} .${esc(r.file_extension || '')}<div class="small">file ${esc(r.file_id)}</div>`;
+    const local = r.local_path ? `<div class="path">${esc(r.local_path)}</div><div class="small">${r.local_exists ? 'exists on disk' : 'not found on disk'}</div>` : '<span class="muted">-</span>';
+    const canVerify = (r.status === 'completed' || r.status === 'failed') && r.local_exists;
+    const canDelete = r.status === 'verified';
+    return `<tr>
+      <td>${meeting}<div style="margin-top:6px">${rec}</div></td>
+      <td><span class="pill ${esc(r.status)}">${esc(r.status)}</span>${r.error ? `<div class="small error">${esc(r.error)}</div>` : ''}</td>
+      <td>
+        <div class="progress"><div class="bar" style="width:${pct}%"></div></div>
+        <div class="small">${pct.toFixed(1)}% (${done}${r.file_size ? ' / ' + size : ''})</div>
+      </td>
+      <td>${size}</td>
+      <td>${local}</td>
+      <td>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button class="secondary" ${canVerify ? '' : 'disabled'} onclick="verifyFile('${esc(r.file_id)}')">Verify</button>
+          <button class="danger" ${canDelete ? '' : 'disabled'} onclick="deleteRemote('${esc(r.file_id)}')">Delete from Zoom</button>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+async function refreshAll() {
+  await loadConfig();
+  await loadStatus();
+  await loadRecordings();
+}
+
+async function scan() {
+  try {
+    setMessage('Scanning Zoom cloud recordings. This can take a minute for large accounts...');
+    $('scanBtn').disabled = true;
+    $('rows').innerHTML = '<tr><td colspan="6" class="muted">Scanning Zoom recordings... current list will refresh when scan completes.</td></tr>';
+    const res = await api('/api/scan', {method:'POST'});
+    setMessage(`Scan complete. Discovered ${res.discovered} recording files in session ${res.session_id || ''}.`);
+    await refreshAll();
+  } catch (e) {
+    setMessage(e.message, true);
+    await refreshAll();
+  } finally {
+    $('scanBtn').disabled = false;
+  }
+}
+
+async function startDownloads() {
+  try {
+    setMessage('Starting downloads...');
+    const res = await api('/api/download/start', {method:'POST'});
+    setMessage(res.message || 'Download worker started/resumed.');
+    await refreshAll();
+  } catch (e) { setMessage(e.message, true); }
+}
+async function pauseDownloads() {
+  try {
+    const res = await api('/api/download/pause', {method:'POST'});
+    setMessage(res.message || 'Pause requested. Current file will stop safely.');
+    await refreshAll();
+  } catch (e) { setMessage(e.message, true); }
+}
+async function verifyFile(fileId) {
+  try {
+    setMessage('Verifying file...');
+    const res = await api(`/api/recordings/${encodeURIComponent(fileId)}/verify`, {method:'POST'});
+    setMessage(res.ok ? `Verified: ${res.path}` : `Verification failed: ${res.reason}`, !res.ok);
+    await refreshAll();
+  } catch (e) { setMessage(e.message, true); }
+}
+async function deleteRemote(fileId) {
+  if (!confirm('Delete this verified recording from Zoom? This uses the configured delete action (trash by default).')) return;
+  try {
+    setMessage('Deleting from Zoom...');
+    const res = await api(`/api/recordings/${encodeURIComponent(fileId)}/delete-remote`, {method:'POST'});
+    setMessage(`Deleted from Zoom (${res.action}).`);
+    await refreshAll();
+  } catch (e) { setMessage(e.message, true); }
+}
+
+async function verifyAll() {
+  if (!confirm('Verify all completed local recordings now? This checks local file size against Zoom metadata.')) return;
+  try {
+    $('verifyAllBtn').disabled = true;
+    setMessage('Verifying all completed recordings...');
+    const res = await api('/api/recordings/verify-all', {method:'POST'});
+    const err = (res.errors && res.errors.length) ? ` First issue: ${res.errors[0].file_id}: ${res.errors[0].error}` : '';
+    setMessage(`Verify all done. Checked: ${res.checked}, verified: ${res.verified}, failed: ${res.failed}.${err}`, res.failed > 0);
+    await refreshAll();
+  } catch (e) { setMessage(e.message, true); }
+  finally { $('verifyAllBtn').disabled = false; }
+}
+
+async function deleteAllVerified() {
+  const action = $('deleteAction').value || 'trash';
+  const label = action === 'delete' ? 'PERMANENTLY delete' : 'move to Zoom trash';
+  if (!confirm(`This will ${label} ALL recordings currently marked as verified in this app. Continue?`)) return;
+  try {
+    $('deleteAllBtn').disabled = true;
+    setMessage('Deleting all verified recordings from Zoom...');
+    const res = await api('/api/recordings/delete-all-verified', {method:'POST'});
+    const err = (res.errors && res.errors.length) ? ` First issue: ${res.errors[0].file_id}: ${res.errors[0].error}` : '';
+    setMessage(`Bulk delete done. Checked: ${res.checked}, deleted: ${res.deleted}, failed: ${res.failed}. Action: ${res.action || action}.${err}`, res.failed > 0);
+    await refreshAll();
+  } catch (e) { setMessage(e.message, true); }
+  finally { $('deleteAllBtn').disabled = false; }
+}
+
+async function newSession() {
+  if (!confirm('Start a new session? Current session status is kept, and the new session starts with a fresh recording list.')) return;
+  setMessage('Creating new session...');
+  const res = await api('/api/sessions/new', {method:'POST'});
+  setMessage(`New session created: ${res.session_id}. Click Scan Zoom recordings to load fresh Zoom recordings.`);
+  await refreshAll();
+}
+
+async function switchSession() {
+  const sessionId = $('sessionSelect').value;
+  if (!sessionId) return;
+  setMessage(`Switching to session ${sessionId}...`);
+  await api('/api/sessions/switch', {method:'POST', body: JSON.stringify({session_id: sessionId})});
+  setMessage(`Switched to session ${sessionId}.`);
+  await refreshAll();
+}
+
+
+$('saveConfigBtn').onclick = () => saveConfig().catch(e => setMessage(e.message, true));
+$('scanBtn').onclick = scan;
+$('startBtn').onclick = startDownloads;
+$('pauseBtn').onclick = pauseDownloads;
+$('refreshBtn').onclick = () => refreshAll().catch(e => setMessage(e.message, true));
+$('verifyAllBtn').onclick = verifyAll;
+$('deleteAllBtn').onclick = deleteAllVerified;
+$('newSessionBtn').onclick = () => newSession().catch(e => setMessage(e.message, true));
+$('sessionSelect').onchange = () => switchSession().catch(e => setMessage(e.message, true));
+$('filterStatus').onchange = () => loadRecordings().catch(e => setMessage(e.message, true));
+
+async function boot() {
+  await loadDrives();
+  await refreshAll();
+  statusTimer = setInterval(async () => {
+    try {
+      await loadStatus();
+      await loadRecordings();
+    } catch (e) {
+      // keep polling; surface latest issue
+      setMessage(e.message, true);
+    }
+  }, 1500);
+}
+boot().catch(e => setMessage(e.message, true));
+</script>
+</body>
+</html>
