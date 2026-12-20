@@ -839,6 +839,7 @@ cd C:\Rakesh\SUS_Github\SUCT\POC\Zoom\downloader
 - Secrets (Zoom credentials/tokens/passwords from local env or logs) were intentionally redacted.
 - This export is a structured transcript/summary based on the conversation context available across sessions.
 - The original export is preserved in sections 1-5; continuation sections are 6-9 (Meeting SDK), 10-12 (Meeting SDK follow-up Q&A), and 13-18 (Zoom downloader + AudioProcessing + fixes).
+<<<<<<< HEAD
 ---
 
 ## 19. New request: past hosted meetings + attendance download (unique users)
@@ -966,3 +967,5 @@ cd C:\Rakesh\SUS_Github\SUCT\POC\Zoom\downloader
 - Redacted secrets/tokens/passwords.
 
 ---
+=======
+>>>>>>> ff9c365fa1d9d8b82fcecb837db066407dfa4b53

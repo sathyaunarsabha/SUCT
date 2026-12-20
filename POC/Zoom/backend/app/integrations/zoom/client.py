@@ -57,7 +57,11 @@ class ZoomHttpClient:
                 continue
 
             if response.status_code >= 400:
+<<<<<<< HEAD
                 raise ZoomApiError.from_response(response, path=path)
+=======
+                raise ZoomApiError.from_response(response)
+>>>>>>> ff9c365fa1d9d8b82fcecb837db066407dfa4b53
 
             if response.status_code == 204:
                 return None
