@@ -1,0 +1,228 @@
+/* Look of donate.suct.in (Skote admin theme on Bootstrap 5), kept close on purpose. */
+:root {
+  --sus-primary: #556ee6;
+  --sus-grey: #ced4da;
+  --sus-text: #495057;
+  --bs-primary: #556ee6;
+  --bs-primary-rgb: 85, 110, 230;
+  --bs-body-font-size: 0.8125rem;
+  --bs-body-color: #495057;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: "Roboto", sans-serif;
+  color: #333;
+  /* Top half blue, bottom half grey, like the PHP page. */
+  background: linear-gradient(0deg, var(--sus-grey) 50%, var(--sus-primary) 50%);
+  background-size: 50px 100%;
+}
+
+.page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.topbar {
+  background: #fff;
+  height: 70px;
+  display: flex;
+  align-items: center;
+  padding: 0 16px 0 clamp(16px, 9.5vw, 130px);
+  box-shadow: 0 0.75rem 1.5rem rgba(18, 38, 63, 0.03);
+}
+.topbar img {
+  height: 60px;
+  width: auto;
+}
+.topbar h2 {
+  margin: 0 0 0 clamp(12px, 2vw, 26px);
+  font-size: clamp(1.05rem, 2.4vw, 1.625rem);
+  font-weight: 700;
+  color: var(--sus-text);
+}
+
+.content {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start; /* the card keeps its own height */
+  padding: 80px 16px 44px;
+}
+
+.sus-card {
+  background: #fff;
+  border: 1px solid var(--sus-primary);
+  border-radius: 0.25rem;
+  width: 100%;
+  max-width: 786px;
+  padding: 3rem;
+  box-shadow: 0 0.75rem 1.5rem rgba(18, 38, 63, 0.03);
+}
+.sus-card.wide {
+  max-width: 1200px;
+}
+@media (max-width: 576px) {
+  .content {
+    padding-top: 24px;
+  }
+  .sus-card {
+    padding: 1.5rem;
+  }
+}
+
+.sus-card h4 {
+  font-size: 1.21875rem;
+  font-weight: 700;
+  color: var(--sus-text);
+}
+.card-title-desc {
+  color: #74788d;
+  margin-bottom: 1.5rem;
+}
+
+.form-control,
+.form-select,
+.input-group-text {
+  font-size: 0.8125rem;
+  padding: 0.47rem 0.75rem;
+  color: var(--sus-text);
+  border-color: var(--sus-grey);
+}
+.form-control::placeholder {
+  color: #74788d;
+}
+.form-control:disabled {
+  background: #eff2f7;
+}
+.input-group-text {
+  background: #eff2f7;
+}
+.form-check-input:checked {
+  background-color: var(--sus-primary);
+  border-color: var(--sus-primary);
+}
+.label-strong {
+  font-weight: 700;
+  color: var(--sus-text);
+  margin-bottom: 0.75rem;
+}
+
+.btn-primary {
+  --bs-btn-bg: var(--sus-primary);
+  --bs-btn-border-color: var(--sus-primary);
+  --bs-btn-hover-bg: #4458b8;
+  --bs-btn-hover-border-color: #4458b8;
+  --bs-btn-active-bg: #4458b8;
+  --bs-btn-disabled-bg: var(--sus-primary);
+  --bs-btn-disabled-border-color: var(--sus-primary);
+  font-size: 0.8125rem;
+}
+.btn-rounded {
+  border-radius: 30px;
+  padding: 0.47rem 0.9rem;
+}
+
+/* The new bit: WhatsApp consent, styled to sit quietly inside the old layout. */
+.wa-optin {
+  border: 1px dashed #25d366;
+  background: #f3fcf6;
+  border-radius: 0.25rem;
+  padding: 0.75rem 0.9rem;
+}
+.wa-optin .form-check-input:checked {
+  background-color: #25d366;
+  border-color: #25d366;
+}
+.wa-optin small {
+  color: #74788d;
+}
+
+.footer {
+  background: #f2f2f5;
+  color: #74788d;
+  font-size: 13px;
+  padding: 10px 16px;
+  text-align: right;
+}
+
+/* Result page */
+.status-icon {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 32px;
+  color: #fff;
+  margin: 0 auto 1rem;
+}
+.status-icon.ok {
+  background: #34c38f;
+}
+.status-icon.bad {
+  background: #f46a6a;
+}
+.status-icon.wait {
+  background: #f1b44c;
+}
+.summary td {
+  padding: 0.45rem 0.25rem;
+  border-bottom: 1px solid #eff2f7;
+}
+.summary td:first-child {
+  color: #74788d;
+  width: 45%;
+}
+.wa-line {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  background: #f3fcf6;
+  border-radius: 0.25rem;
+  padding: 0.75rem;
+}
+.wa-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-top: 5px;
+  flex: none;
+}
+
+/* Admin tables */
+.table-sm td,
+.table-sm th {
+  font-size: 0.78rem;
+  vertical-align: middle;
+}
+.badge-status {
+  font-weight: 600;
+}
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.72rem;
+}
+
+/* Zoom class option in the Category section */
+.zoom-box {
+  border: 1px dashed var(--sus-primary);
+  background: #f5f7fe;
+  border-radius: 0.25rem;
+  padding: 0.75rem 0.9rem;
+}
+.zoom-box.on {
+  border-style: solid;
+}
+.zoom-box small {
+  display: block;
+  margin-top: 0.35rem;
+  color: #74788d;
+}
