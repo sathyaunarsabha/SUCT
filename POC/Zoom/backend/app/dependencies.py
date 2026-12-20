@@ -1,4 +1,4 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
 from functools import lru_cache
 
@@ -9,6 +9,7 @@ from .config import AppConfig, Settings, get_app_config, get_settings
 from .database import get_db
 from .integrations.zoom import MockZoomIntegrator, ZoomIntegrator
 from .services.meetings import MeetingService
+from .services.reports import ReportsService
 
 ZoomProvider = ZoomIntegrator | MockZoomIntegrator
 
@@ -28,3 +29,9 @@ def get_meeting_service(
     app_config: AppConfig = Depends(get_app_config),
 ) -> MeetingService:
     return MeetingService(db, integrator, settings, app_config)
+
+
+def get_reports_service(
+    integrator: ZoomProvider = Depends(get_zoom_integrator),
+) -> ReportsService:
+    return ReportsService(integrator)

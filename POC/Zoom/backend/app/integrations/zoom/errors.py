@@ -27,7 +27,7 @@ class ZoomApiError(Exception):
         self.details = details
 
     @classmethod
-    def from_response(cls, response: Any) -> "ZoomApiError":
+    def from_response(cls, response: Any, *, path: str | None = None) -> "ZoomApiError":
         payload: dict[str, Any] = {}
         try:
             parsed = response.json()
@@ -41,11 +41,14 @@ class ZoomApiError(Exception):
             or response.text
             or f"Zoom API request failed with HTTP {response.status_code}"
         )
+        details = dict(payload) if payload else {}
+        if path:
+            details["path"] = path
         return cls(
             str(message),
             status_code=502,
             code=payload.get("code"),
             tracking_id=response.headers.get("x-zm-trackingid"),
-            details=payload or None,
+            details=details or None,
             upstream_status=response.status_code,
         )

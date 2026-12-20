@@ -377,9 +377,13 @@ function ImportModal({ onClose, error, result, onError, onResult }: ImportModalP
             <div className="alert warning">
               <strong>Rows that need attention</strong>
               <ul>
-                {result.errors.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
+                {result.errors.map((item, idx) => {
+                  const text =
+                    typeof item === 'string'
+                      ? item
+                      : `Row ${item.row ?? '?'}: ${item.message}${item.user_id ? ` (${item.user_id})` : ''}`
+                  return <li key={`${idx}-${text}`}>{text}</li>
+                })}
               </ul>
             </div>
           ) : (

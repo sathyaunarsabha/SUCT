@@ -1,6 +1,7 @@
  http://localhost:5173 
  
 - npm run dev — starts backend + frontend together
+
 - npm run dev:backend — backend only
 - npm run dev:frontend — frontend only
 - npm run setup — creates venv + installs dependencies

@@ -1,9 +1,10 @@
-import { useQuery } from '@tanstack/react-query'
+﻿import { useQuery } from '@tanstack/react-query'
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 
 import { api } from './api'
 import { MeetingDetailPage } from './pages/MeetingDetailPage'
 import { MeetingsPage } from './pages/MeetingsPage'
+import { PastMeetingsPage } from './pages/PastMeetingsPage'
 import { UsersPage } from './pages/UsersPage'
 
 function App() {
@@ -28,11 +29,16 @@ function App() {
           <NavLink to="/meetings" className={({ isActive }) => (isActive ? 'active' : '')}>
             Meetings
           </NavLink>
+          <NavLink to="/reports" className={({ isActive }) => (isActive ? 'active' : '')}>
+            Past meetings
+          </NavLink>
           <NavLink to="/users" className={({ isActive }) => (isActive ? 'active' : '')}>
             Users
           </NavLink>
         </nav>
-        <MockBadge />
+        <div className="header-meta">
+          <MockBadge />
+        </div>
       </header>
 
       <main className="app-main" key={location.pathname}>
@@ -40,19 +46,9 @@ function App() {
           <Route path="/" element={<Navigate to="/meetings" replace />} />
           <Route path="/meetings" element={<MeetingsPage />} />
           <Route path="/meetings/:meetingId" element={<MeetingDetailPage />} />
+          <Route path="/reports" element={<PastMeetingsPage />} />
           <Route path="/users" element={<UsersPage />} />
-          <Route
-            path="*"
-            element={
-              <div className="empty-state">
-                <h1>Page not found</h1>
-                <p>The page you were looking for does not exist.</p>
-                <NavLink className="button primary" to="/meetings">
-                  Back to meetings
-                </NavLink>
-              </div>
-            }
-          />
+          <Route path="*" element={<Navigate to="/meetings" replace />} />
         </Routes>
       </main>
     </div>
@@ -60,9 +56,25 @@ function App() {
 }
 
 function MockBadge() {
-  const { data } = useQuery({ queryKey: ['config'], queryFn: api.config, staleTime: 60_000 })
-  if (!data?.zoom_mock) return null
-  return <span className="badge mock">Mock mode</span>
+  const { data } = useQuery({
+    queryKey: ['config'],
+    queryFn: api.config,
+    staleTime: 60_000,
+  })
+
+  if (!data) return null
+  return (
+    <span
+      className={`badge ${data.zoom_mock ? 'mock' : 'live'}`}
+      title={
+        data.zoom_mock
+          ? 'Using the local mock Zoom service. No real Zoom calls are made.'
+          : 'Using real Zoom API credentials.'
+      }
+    >
+      {data.zoom_mock ? 'Mock mode' : 'Live Zoom'}
+    </span>
+  )
 }
 
 export default App

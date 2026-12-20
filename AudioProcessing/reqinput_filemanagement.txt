@@ -1,0 +1,69 @@
+lets prepare the requriements of how I want to manage the file information of my files in my hard disk.
+My hard disk has a root folder that contains audio files of different format and video files of different formats. 
+
+They are mostly tamil speeches and meditations or combinations or tamil songs. 
+
+
+I want to catalog such files and maintain the processing status etc of those files. 
+
+As I continue to automate and process these files, I want the status to be updated and available to me in a dashboard where I can generate reports.
+
+I frequently sync my harddisk with my friend ganesh he also has same hardisk. 
+
+we both may add and delete files, we use freefilesync to sync the files.
+dupeguru to identify duplicates, but we want better method to identify duplicates within the database of audio and video files by using transcription comparison and also raw audio comparisons. 
+this is one of the features that I want to implement. 
+lets add it to requirements. 
+
+you can give me my options after understanding my requirments and then lets pick an option and proceed.
+
+i will tell you how am managing the information currently. 
+
+I have google sheet and obsidian. 
+
+google sheet has information of the folders or files, and their status whether they have been assigned to the taggin team htat listens to the audio and tags them. 
+
+the detailed Tagging Status
+DVF - it means the file is in DVF format nad needs conversion and audio quality might be low that needs voice regeneration 
+Video - its a video 
+Unknown format - unknown format that i couldn't process til lnow
+Noise - it has lot of noise
+To Allocate - I have not tagged this or allocated this to tagging team
+Allocated - allocated to tagging team but they have not generated the tagging
+To Tag - tagging generated but not added to obsidian database
+Complete - taggin present in obsidian
+
+I have dismantled my taggin team as i want to run a transcription model and create the taggin automatically for all hte files which are not tagged till now. 
+
+In obsidian i have a notbook hierarchy that resembles my directory structure. 
+each note represents a file and it has tagging information that tells about the key content in the file.
+the tagging is also manage iwht a hierarchy.
+
+i want to create tags for all the autio and vido files and maintain append the information in obsidian.
+
+but first I want options how I cam maintain the information or status about each file in a dashboard where i can update hte status manually or if i automate tagging then automated updates are also possible. 
+
+in future if i add new files or move files from one location to another or i want to be able to scan the hard disk and understand these changes and show the necessary changes to me for approval or verification and hten apply the changes or trigger tagging task or duplicate checking task etc.. 
+
+i want to be able to give a input folder iwth files and ask if these files are present in my database. 
+
+note that hte google sheet maynot be straight forward to match my folder structure. 
+
+there is three more status 
+
+Other Status
+Duplicate - this means i indentified that this file is a duplicate
+ReleasedToPublic - this file has been released to public
+ShortClipDone - this file has been used to create short clips and telecasted in zoom meeting
+Categorized - this file has been added to categories that I create and maintain in a separate folder inmy hard disk. i have new files marked as categories but the status is not updated yet. 
+
+Backup status - backup to hard disk
+Manual Done 
+Auto Done
+Pending
+
+Ganesh Sync Status
+To Sync - need to sync with ganesh (new files added by me)
+
+i want to maintain additional status of whether a meditation has been noise improved and by what method. give me a configuraytion space where i can update the status types. 
+

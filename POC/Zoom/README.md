@@ -1,4 +1,4 @@
-# Zoom Integrator POC
+﻿# Zoom Integrator POC
 
 A small full-stack proof of concept for managing Zoom meetings and issuing a **unique
 registration join URL per participant**.
@@ -21,7 +21,9 @@ registration join URL per participant**.
 - Import and update users from CSV.
 - Generate an alias email (`user-{user_id}@{domain}`) for users without one.
 - Suppress Zoom registration emails.
-- Defaults: `Asia/Kolkata`, 120 minutes, waiting room off — all configurable.
+- Defaults: `Asia/Kolkata`, 120 minutes, waiting room off - all configurable.
+- View **past hosted meetings** (Zoom previous-meetings/report APIs) and download **attendance** as CSV.
+- Attendance report includes **unique attendees** (deduped by email, then Zoom user ID, then name) plus raw join sessions.
 
 ---
 
@@ -29,28 +31,28 @@ registration join URL per participant**.
 
 ```text
 POC/Zoom/
-├── backend/
-│   ├── app/
-│   │   ├── integrations/zoom/   # ZoomIntegrator, OAuth, HTTP client, mock
-│   │   ├── routers/             # /api/users, /api/meetings, /api/system
-│   │   ├── services/            # user + meeting business logic
-│   │   ├── scripts/             # CSV import CLI
-│   │   ├── config.py            # settings + config.yaml loader
-│   │   ├── models.py            # SQLite tables
-│   │   ├── schemas.py           # API request/response models
-│   │   └── main.py              # FastAPI app
-│   ├── data/users.sample.csv
-│   ├── tests/
-│   ├── config.yaml
-│   ├── requirements.txt
-│   └── .env.example
-├── frontend/
-│   ├── src/pages/               # Meetings, Meeting detail, Users
-│   ├── src/components/          # form, modal, copy button
-│   ├── src/api.ts               # typed API client
-│   └── vite.config.ts           # proxies /api to the backend
-├── package.json                 # convenience scripts (setup, dev, tests)
-└── README.md
+â”œâ”€â”€ backend/
+â”‚   â”œâ”€â”€ app/
+â”‚   â”‚   â”œâ”€â”€ integrations/zoom/   # ZoomIntegrator, OAuth, HTTP client, mock
+â”‚   â”‚   â”œâ”€â”€ routers/             # /api/users, /api/meetings, /api/system
+â”‚   â”‚   â”œâ”€â”€ services/            # user + meeting business logic
+â”‚   â”‚   â”œâ”€â”€ scripts/             # CSV import CLI
+â”‚   â”‚   â”œâ”€â”€ config.py            # settings + config.yaml loader
+â”‚   â”‚   â”œâ”€â”€ models.py            # SQLite tables
+â”‚   â”‚   â”œâ”€â”€ schemas.py           # API request/response models
+â”‚   â”‚   â””â”€â”€ main.py              # FastAPI app
+â”‚   â”œâ”€â”€ data/users.sample.csv
+â”‚   â”œâ”€â”€ tests/
+â”‚   â”œâ”€â”€ config.yaml
+â”‚   â”œâ”€â”€ requirements.txt
+â”‚   â””â”€â”€ .env.example
+â”œâ”€â”€ frontend/
+â”‚   â”œâ”€â”€ src/pages/               # Meetings, Meeting detail, Users
+â”‚   â”œâ”€â”€ src/components/          # form, modal, copy button
+â”‚   â”œâ”€â”€ src/api.ts               # typed API client
+â”‚   â””â”€â”€ vite.config.ts           # proxies /api to the backend
+â”œâ”€â”€ package.json                 # convenience scripts (setup, dev, tests)
+â””â”€â”€ README.md
 ```
 
 ---
@@ -58,7 +60,7 @@ POC/Zoom/
 ## Quick start (mock mode)
 
 > **The backend is a Python app.** Use `npm` only from the `POC\Zoom` root or the
-> `frontend` folder — never inside `backend`. If you run `npm` in `backend`, you will see
+> `frontend` folder â€” never inside `backend`. If you run `npm` in `backend`, you will see
 > `ENOENT ... backend\package.json`; that folder intentionally has no `package.json`.
 
 ### Fastest: one command from the project root
@@ -88,7 +90,7 @@ Other root scripts:
 
 ### Manual: two terminals
 
-**Terminal 1 — backend (Python):**
+**Terminal 1 â€” backend (Python):**
 
 ```powershell
 cd POC\Zoom\backend
@@ -99,7 +101,7 @@ Copy-Item .env.example .env      # keep ZOOM_MOCK=true for now
 python -m uvicorn app.main:app --reload --port 8000
 ```
 
-**Terminal 2 — frontend (Node):**
+**Terminal 2 â€” frontend (Node):**
 
 ```powershell
 cd POC\Zoom\frontend
@@ -150,7 +152,7 @@ To use the real API, set `ZOOM_MOCK=false` and fill in the credentials below.
 
 > For realistic participant testing, prefer a **dedicated host account** that you do not
 > use to join meetings. If your personal Zoom account is the host, opening a participant
-> link will join you as the host and show “Reclaim host”. See
+> link will join you as the host and show â€œReclaim hostâ€. See
 > [Why a host sees their own name](#why-a-host-sees-their-own-name-and-reclaim-host).
 
 The server-to-server token is cached in memory and refreshed automatically. A 401 triggers
@@ -199,7 +201,7 @@ passcode.
 
 ---
 
-## How “registered users only” works
+## How â€œregistered users onlyâ€ works
 
 1. Meetings are created with **registration enabled** and `approval_type: 1` (manual).
 2. When you add a user from this app, the backend creates a Zoom registrant with
@@ -213,7 +215,7 @@ passcode.
 Zoom embeds the meeting passcode in the registrant `join_url` as a `pwd` query parameter,
 so participants do not type it separately.
 
-### Why a host sees their own name and “Reclaim host”
+### Why a host sees their own name and â€œReclaim hostâ€
 
 A registrant `join_url` is correct when it looks like
 `https://<region>.zoom.us/w/<meeting>?tk=...&pwd=...`. The app never uses the host
@@ -225,12 +227,12 @@ host role. That is expected Zoom identity behavior and cannot be overridden by t
 signed-in host is always the host.
 
 This is especially easy to hit on a phone. The Zoom mobile app uses whichever Zoom account
-is signed in on that device. Opening a link in the app (or tapping “Join from Zoom Workplace
-app”) uses that account. Choosing “continue without signing in” on a web page does **not**
+is signed in on that device. Opening a link in the app (or tapping â€œJoin from Zoom Workplace
+appâ€) uses that account. Choosing â€œcontinue without signing inâ€ on a web page does **not**
 sign out the app, so a host account stored on the phone can still join as host and offer
-“Reclaim host”.
+â€œReclaim hostâ€.
 
-Use the participant’s **Browser** button in the meeting page to open Zoom's web client
+Use the participantâ€™s **Browser** button in the meeting page to open Zoom's web client
 directly. The web client keeps the registrant `tk` token and pre-fills the registered name:
 
 ```
@@ -289,7 +291,7 @@ user_id,first_name,last_name,email,phone,department
 - `user_id` and `first_name` are required.
 - Existing users are updated by `user_id`; new users are created.
 - Invalid rows are skipped and reported.
-- Import from the UI (**Users → Import CSV**) or the CLI:
+- Import from the UI (**Users â†’ Import CSV**) or the CLI:
 
 ```powershell
 cd POC\Zoom\backend
@@ -315,6 +317,9 @@ cd POC\Zoom\backend
 | `GET` | `/api/meetings/{id}/participants` | List participants + join URLs |
 | `POST` | `/api/meetings/{id}/participants` | Add registrants (`user_ids`) |
 | `DELETE` | `/api/meetings/{id}/participants/{user_id}` | Remove a registrant |
+| `GET` | `/api/reports/past-meetings` | List past hosted meetings (Zoom report API) |
+| `GET` | `/api/reports/past-meetings/{meeting_id}/attendance` | Unique-attendee attendance report + sessions |
+| `GET` | `/api/reports/past-meetings/{meeting_id}/attendance.csv` | Download attendance CSV |
 
 ---
 
@@ -365,3 +370,5 @@ Coverage includes:
 - Production database/migrations (SQLite is file-based; swap `DATABASE_URL` for
   PostgreSQL/MySQL and move secrets to a managed store)
 - Hard prevention of registration-link sharing (see limitation above)
+
+

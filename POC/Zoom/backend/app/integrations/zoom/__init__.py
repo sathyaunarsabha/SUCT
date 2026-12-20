@@ -1,4 +1,4 @@
-"""Public Zoom integration API."""
+﻿"""Public Zoom integration API."""
 
 from .errors import ZoomApiError
 from .integrator import ZoomIntegrator, build_meeting_payload
