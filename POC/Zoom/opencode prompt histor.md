@@ -839,3 +839,133 @@ cd C:\Rakesh\SUS_Github\SUCT\POC\Zoom\downloader
 - Secrets (Zoom credentials/tokens/passwords from local env or logs) were intentionally redacted.
 - This export is a structured transcript/summary based on the conversation context available across sessions.
 - The original export is preserved in sections 1-5; continuation sections are 6-9 (Meeting SDK), 10-12 (Meeting SDK follow-up Q&A), and 13-18 (Zoom downloader + AudioProcessing + fixes).
+<<<<<<< HEAD
+---
+
+## 19. New request: past hosted meetings + attendance download (unique users)
+
+**User:**
+
+> I want to be able to see the past meetings hosted and be able to download the attendence information. I want the attendence information to have unique users information.
+
+**Assistant (investigation):**
+- Inspected existing Zoom integrator structure (`backend/app/integrations/zoom/*`, routers/services/schemas, frontend pages/api).
+- Confirmed there was no existing past-meetings/report/attendance API in the integrator (downloader had separate recording APIs only).
+- Planned: add Zoom report/previous-meetings API wrapper, service to normalize/dedupe attendance, backend endpoints, frontend Past Meetings page, mock support, and tests.
+
+---
+
+## 20. Implementation: past meetings + attendance report (MVP)
+
+**Backend:**
+- Added `backend/app/integrations/zoom/reports.py` (`ZoomReportsAPI`) to list past hosted meetings (`/users/{host}/meetings?type=previous_meetings`) and fetch past-meeting participants (tries report participants endpoint first, falls back to past_meetings participants; handles UUID encoding/pagination).
+- Extended `ZoomIntegrator` and `MockZoomIntegrator` with `list_past_meetings()`, `get_past_meeting_participants()`, `get_past_meeting_details()` (mock includes sample participant rows for dedupe testing).
+- Added `backend/app/services/reports.py`:
+  - normalizes past meeting rows
+  - builds attendance report with raw sessions + unique attendees
+  - unique attendee key preference: normalized email, then Zoom user ID, then name (fallback)
+  - aggregates join count, total duration, first join, last leave
+  - exports CSV (unique attendees + participant sessions)
+- Added report API endpoints in `backend/app/routers/reports.py` and wired router/dependency/schema/main exports:
+  - `GET /api/reports/past-meetings`
+  - `GET /api/reports/past-meetings/{meeting_id}/attendance`
+  - `GET /api/reports/past-meetings/{meeting_id}/attendance.csv`
+- Added schemas for past meetings/attendance report in `backend/app/schemas.py`.
+
+**Frontend:**
+- Added `frontend/src/pages/PastMeetingsPage.tsx` (past meetings list + attendance report view + CSV download).
+- Added nav/route in `frontend/src/App.tsx` ("Past meetings" / `/reports`).
+- Added API types/methods in `frontend/src/api.ts`.
+- Added small report/table styles in `frontend/src/index.css`.
+
+**Tests/docs:**
+- Added `backend/tests/test_reports.py` (mock mode): list past meetings, unique-user dedupe/aggregation, CSV download.
+- Updated `POC/Zoom/README.md` API/feature notes.
+
+**Validation:**
+- `cd POC/Zoom/backend && .\.venv\Scripts\python.exe -m pytest tests/test_reports.py -q` passed (3 passed).
+- Note: full backend suite had unrelated/local-environment failures (existing test assumptions/data drift and one schema/import mismatch encountered during run), not caused by the reports feature.
+
+---
+
+## 21. User-reported UI issues (attendance page)
+
+**User reported:**
+1. Multiple meetings are in selected state.
+2. Past meetings is too much to scroll.
+3. Header of attendance report is not formatted properly.
+4. Duplicate names in report under unique attendees still. Raw participant sessions can be collapsed (only needed if required).
+
+---
+
+## 22. Fixes for UI issues
+
+**Fixes applied:**
+- Selection uniqueness: changed selection key to meeting UUID/id-based unique key (not numeric ID alone) so only one row shows selected.
+- Past meetings list: constrained list to a scrollable container (max-height) to reduce page scrolling.
+- Attendance header: reformatted into a clean meta grid (topic/meeting ID/start time/host context).
+- Duplicate unique attendees: improved backend identity extraction and merge logic (prefer email/Zoom user ID; merge same-name rows only when identities are compatible / no conflicting IDs). Added defensive frontend display-side merge as well.
+- Raw participant sessions: collapsed by default with Show/Hide toggle.
+- Also fixed a frontend `UsersPage.tsx` type issue exposed by `tsc` (import summary errors typing).
+
+**Validation:**
+- `cd POC/Zoom/backend && .\.venv\Scripts\python.exe -m pytest tests/test_reports.py -q` passed.
+- `cd POC/Zoom/frontend && npx tsc -b --pretty false` passed.
+
+---
+
+## 23. User follow-up: UUID error + UX requests
+
+**User reported/requested:**
+- Error when selecting a meeting: `Could not load attendance. Meeting does not exist: k2dgfb1wTl+WaxbGBLT1Gw==.`
+- List meetings in pagination for last 4 months.
+- Do not show UUID in the interface.
+- Fix garbled text: `Zoom?s ?previous meetings? list (typically last ~6 months). Select one to load attendance.`
+- Show progress once a meeting is selected because fetching participant information takes time.
+- Color code recurring meetings of same type.
+- Environment: Chrome on Windows.
+
+**Assistant diagnosis (UUID error):**
+- Zoom meeting UUIDs can contain URL-unsafe characters (`+`, `/`, `=`). The frontend was passing the UUID in a path segment; encoding/routing caused the wrong ID to reach Zoom, producing "Meeting does not exist".
+
+---
+
+## 24. Fixes: UUID-safe attendance fetch + 4-month pagination + UX polish
+
+**Fixes applied:**
+- **UUID-safe attendance fetch:** switched frontend attendance calls to query-param endpoints:
+  - `GET /api/reports/attendance?meeting_id=...`
+  - `GET /api/reports/attendance.csv?meeting_id=...`
+  (kept path endpoints for compatibility). This avoids UUID path encoding issues.
+- **Backend Zoom lookup hardening:** report/attendance lookup tries both encoded ID forms (safe segment and double-encoded UUID) for past meeting details/participants; improved Zoom API error details to include path.
+- **Last 4 months + pagination:** backend `list_past_meetings` accepts `months` (default 4) and filters by start time; frontend requests last 4 months and shows paginated meeting list (Prev/Next, page size 10).
+- **UUID hidden:** removed UUID column/detail from UI; search no longer uses UUID.
+- **Garbled text fixed:** replaced corrupted punctuation/loading strings with plain ASCII-safe text.
+- **Progress indicator:** attendance panel shows spinner + "Loading attendance report..." message while fetching; download button disabled during fetch.
+- **Recurring meeting color coding:** same-topic recurring meetings are marked with a colored dot and "recurring" label (color derived consistently from topic).
+- **Selection stability:** kept unique selection key per meeting instance.
+
+**Validation:**
+- `cd POC/Zoom/backend && .\.venv\Scripts\python.exe -m pytest tests/test_reports.py -q` passed (3 passed).
+- `cd POC/Zoom/frontend && cmd /c "npx tsc -b --pretty false"` passed.
+
+**Notes:**
+- Zoom report/participant endpoints require appropriate Zoom report scopes on the S2S app and host report access.
+- Unique-attendee dedupe is best-effort when Zoom omits stable identifiers (email/Zoom user ID). Same-name rows with conflicting IDs are not merged.
+
+---
+
+## 25. Current user request
+
+**User:**
+
+> export chat history like before
+
+**Assistant:**
+- Appended sections 19-25 to `POC/Zoom/opencode prompt histor.md`.
+- Preserved all earlier sections.
+- Redacted secrets/tokens/passwords.
+
+---
+=======
+>>>>>>> ff9c365fa1d9d8b82fcecb837db066407dfa4b53

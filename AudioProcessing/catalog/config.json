@@ -1,0 +1,120 @@
+{
+  "version": 1,
+  "disk": {
+    "label": "Ganesh anna",
+    "hdd_root": "D:\\Ganesh anna",
+    "signature_folder": "D:\\_SathguruCatalog",
+    "signature_file_name": "disk_signature.json",
+    "expected_disk_id": "",
+    "last_known_root": "D:\\Ganesh anna"
+  },
+  "obsidian": {
+    "vault_path": "C:\\Rakesh\\AudioWorks\\Obsidian\\SathguruTKS",
+    "backup_dir": "C:\\Rakesh\\AudioWorks\\Obsidian\\backups",
+    "notes_subfolder": "AudioCatalog",
+    "managed_block_marker": "audio-catalog-managed"
+  },
+  "catalog": {
+    "db_path": "catalog/catalog.db",
+    "backup_dir": "catalog/backups",
+    "reports_dir": "catalog/reports",
+    "scans_dir": "catalog/scans",
+    "logs_dir": "catalog/logs"
+  },
+  "backups": {
+    "catalog_auto_enabled": true,
+    "catalog_interval_minutes": 30,
+    "catalog_keep_last": 20,
+    "obsidian_keep_last": 20,
+    "zip_backups": true,
+    "backup_before_import_apply": true,
+    "backup_before_obsidian_apply": true
+  },
+  "safety": {
+    "media_root_read_only": true,
+    "never_write_inside_media_root": true,
+    "preview_before_apply": true
+  },
+  "import_sources": {
+    "excel_path": "imports/Sathguru TKS Audio_Tagging Database.xlsx",
+    "text_tag_sources": [
+      "C:\\Users\\rakes\\OneDrive\\Sathguru TKS Database\\ToFeedAyyaZoom",
+      "C:\\Users\\rakes\\OneDrive\\Sathguru TKS Database\\Thilagavathy work Scanned\\To feed_tag"
+    ],
+    "ignore_paths": [
+      "MeditationsExtracted"
+    ]
+  },
+  "status_taxonomy": {
+    "tagging_status": {
+      "type": "single",
+      "values": [
+        "DVF",
+        "Video",
+        "Unknown format",
+        "Noise",
+        "To Allocate",
+        "Allocated",
+        "To Tag",
+        "Complete",
+        "Not Required"
+      ]
+    },
+    "full_text": {
+      "type": "single",
+      "values": [
+        "Yes",
+        "No",
+        "Partial",
+        "Unknown"
+      ]
+    },
+    "other_status": {
+      "type": "multi",
+      "values": [
+        "Duplicate",
+        "ReleasedToPublic",
+        "ShortClipDone",
+        "Categorized"
+      ]
+    },
+    "backup_status": {
+      "type": "single",
+      "values": [
+        "Pending",
+        "Auto Done",
+        "Manual Done"
+      ]
+    },
+    "ganesh_sync_status": {
+      "type": "single",
+      "values": [
+        "Not Applicable",
+        "To Sync",
+        "Received From Ganesh",
+        "Synced"
+      ]
+    },
+    "noise_improvement_status": {
+      "type": "single",
+      "values": [
+        "Not Assessed",
+        "Not Needed",
+        "Needs Improvement",
+        "Improved",
+        "Failed"
+      ]
+    },
+    "noise_improvement_method": {
+      "type": "single_or_custom",
+      "values": [
+        "None",
+        "Manual - Audacity",
+        "Manual - Other",
+        "AI - RNNoise",
+        "AI - VoiceFixer",
+        "AI - Other"
+      ]
+    }
+  }
+}

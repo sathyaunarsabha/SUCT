@@ -1,0 +1,16 @@
+I will be working on different modules of a suite for a NGO (Sathya Unar Charitable Trust). 
+
+As part of that, I am going to build the member management module.
+
+I will first share the requirements for this module. 
+
+Lets prepare a plan and you can suggest me the options. 
+
+Based on architecture discussions, I want to maintain this module in such a way that it has a react front end for various management functionalities and a backend APIS that can be reused by other modules as well.
+
+my requirements are 
+
+1. maintain the members information
+
+our trust runs multiple programs Thulir, Gurukulam, Pattarai, Zoom meditations (free) , special meditations (paid)
+
