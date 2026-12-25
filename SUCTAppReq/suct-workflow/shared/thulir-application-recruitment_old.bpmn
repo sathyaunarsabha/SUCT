@@ -1,0 +1,1265 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_ThulirRecruitment" targetNamespace="http://suct.local/bpmn/thulir">
+  <bpmn:process id="Process_ThulirApplicationRecruitment" name="Thulir Application Recruitment" isExecutable="true">
+    <bpmn:documentation>
+      Thulir scholarship application recruitment: Submitted through Enrolled, with rejection,
+      withdrawal, offer expiry and application-level On Hold with resume-at-stage.
+      Application On Hold is allowed from Submitted through Recommended, matching REQ-THULIR-02.
+    </bpmn:documentation>
+
+    <bpmn:laneSet id="LaneSet_Thulir">
+      <bpmn:lane id="Lane_Applicant" name="Applicant">
+        <bpmn:flowNodeRef>StartEvent_ApplicationSubmitted</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>UserTask_OfferAcceptance</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Offer</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Boundary_OfferExpired</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_Enrolled</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_Withdrawn</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_OfferExpired</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_FieldVisitor" name="Thulir Field Visitor">
+        <bpmn:flowNodeRef>UserTask_RecordFieldVisit</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Coordinator" name="Thulir Coordinator">
+        <bpmn:flowNodeRef>UserTask_Screen</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Screen</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>UserTask_ScheduleFieldVisit</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_FieldVisitSchedule</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>UserTask_ReviewFieldVisit</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_FieldVisit</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>UserTask_ScheduleInterview</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_InterviewSchedule</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>UserTask_ApplicationOnHold</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Hold</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_ResumeStage</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>UserTask_ResolveResumeStage</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Boundary_HoldFollowUp</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ServiceTask_NotifyRejected</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_Rejected</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ServiceTask_DecisionException</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_DecisionException</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ServiceTask_RemindHold</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_HoldReminderSent</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ServiceTask_ProvisionMember</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Lead" name="Thulir Lead">
+        <bpmn:flowNodeRef>UserTask_RecordInterview</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>UserTask_LeadDecision</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_InterviewDecision</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>UserTask_WaitlistReview</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Waitlist</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>UserTask_Recommend</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Recommendation</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Trustee" name="Trustee">
+        <bpmn:flowNodeRef>UserTask_Approve</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Approval</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+
+    <!-- Decision variables (data object id = variable key) -->
+    <bpmn:dataObjectReference id="DataObjectReference_screenOutcome" dataObjectRef="screenOutcome" />
+    <bpmn:dataObject id="screenOutcome" />
+    <bpmn:dataObjectReference id="DataObjectReference_fieldVisitScheduleOutcome" dataObjectRef="fieldVisitScheduleOutcome" />
+    <bpmn:dataObject id="fieldVisitScheduleOutcome" />
+    <bpmn:dataObjectReference id="DataObjectReference_fieldVisitOutcome" dataObjectRef="fieldVisitOutcome" />
+    <bpmn:dataObject id="fieldVisitOutcome" />
+    <bpmn:dataObjectReference id="DataObjectReference_interviewScheduleOutcome" dataObjectRef="interviewScheduleOutcome" />
+    <bpmn:dataObject id="interviewScheduleOutcome" />
+    <bpmn:dataObjectReference id="DataObjectReference_interviewNotes" dataObjectRef="interviewNotes" />
+    <bpmn:dataObject id="interviewNotes" />
+    <bpmn:dataObjectReference id="DataObjectReference_interviewOutcome" dataObjectRef="interviewOutcome" />
+    <bpmn:dataObject id="interviewOutcome" />
+    <bpmn:dataObjectReference id="DataObjectReference_waitlistRank" dataObjectRef="waitlistRank" />
+    <bpmn:dataObject id="waitlistRank" />
+    <bpmn:dataObjectReference id="DataObjectReference_waitlistOutcome" dataObjectRef="waitlistOutcome" />
+    <bpmn:dataObject id="waitlistOutcome" />
+    <bpmn:dataObjectReference id="DataObjectReference_recommendationOutcome" dataObjectRef="recommendationOutcome" />
+    <bpmn:dataObject id="recommendationOutcome" />
+    <bpmn:dataObjectReference id="DataObjectReference_approvalOutcome" dataObjectRef="approvalOutcome" />
+    <bpmn:dataObject id="approvalOutcome" />
+    <bpmn:dataObjectReference id="DataObjectReference_offerOutcome" dataObjectRef="offerOutcome" />
+    <bpmn:dataObject id="offerOutcome" />
+    <bpmn:dataObjectReference id="DataObjectReference_offerTermsVersion" dataObjectRef="offerTermsVersion" />
+    <bpmn:dataObject id="offerTermsVersion" />
+    <bpmn:dataObjectReference id="DataObjectReference_holdAction" dataObjectRef="holdAction" />
+    <bpmn:dataObject id="holdAction" />
+    <bpmn:dataObjectReference id="DataObjectReference_holdReason" dataObjectRef="holdReason" />
+    <bpmn:dataObject id="holdReason" />
+    <bpmn:dataObjectReference id="DataObjectReference_holdFollowUpDate" dataObjectRef="holdFollowUpDate" />
+    <bpmn:dataObject id="holdFollowUpDate" />
+    <bpmn:dataObjectReference id="DataObjectReference_decisionReason" dataObjectRef="decisionReason" />
+    <bpmn:dataObject id="decisionReason" />
+    <bpmn:dataObjectReference id="DataObjectReference_resumeStage" dataObjectRef="resumeStage" />
+    <bpmn:dataObject id="resumeStage" />
+
+    <bpmn:startEvent id="StartEvent_ApplicationSubmitted" name="Application submitted (Phone OTP verified)">
+      <bpmn:outgoing>Flow_Start_Screen</bpmn:outgoing>
+    </bpmn:startEvent>
+
+    <!-- Submitted -->
+    <bpmn:userTask id="UserTask_Screen" name="Screen application &amp; verify documents">
+      <bpmn:documentation>Role: THULIR_COORDINATOR / THULIR_LEAD. Stage: Submitted. Record the document verification outcome. Missing documents keep the application in Submitted and are requested through the public tracker. Rejection requires decisionReason.</bpmn:documentation>
+      <bpmn:incoming>Flow_Start_Screen</bpmn:incoming>
+      <bpmn:incoming>Flow_Resume_Submitted</bpmn:incoming>
+      <bpmn:outgoing>Flow_Screen_Decision</bpmn:outgoing>
+      <bpmn:ioSpecification id="InputOutput_Screen">
+        <bpmn:dataOutput id="DataOutput_screenOutcome" name="screenOutcome" />
+        <bpmn:dataOutput id="DataOutput_Screen_DecisionReason" name="decisionReason" />
+        <bpmn:dataOutput id="DataOutput_Screen_ResumeStage" name="resumeStage" />
+      </bpmn:ioSpecification>
+      <bpmn:dataOutputAssociation id="Association_screenOutcome" sourceRef="DataOutput_screenOutcome" targetRef="DataObjectReference_screenOutcome" />
+      <bpmn:dataOutputAssociation id="Association_Screen_DecisionReason" sourceRef="DataOutput_Screen_DecisionReason" targetRef="DataObjectReference_decisionReason" />
+      <bpmn:dataOutputAssociation id="Association_Screen_ResumeStage" sourceRef="DataOutput_Screen_ResumeStage" targetRef="DataObjectReference_resumeStage" />
+    </bpmn:userTask>
+
+    <bpmn:exclusiveGateway id="Gateway_Screen" name="Screening decision" default="Flow_Screen_Invalid">
+      <bpmn:incoming>Flow_Screen_Decision</bpmn:incoming>
+      <bpmn:outgoing>Flow_Screen_Shortlist</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Screen_Hold</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Screen_Withdraw</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Screen_Reject</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Screen_Invalid</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <!-- ShortListed -->
+    <bpmn:userTask id="UserTask_ScheduleFieldVisit" name="Assign field visitor &amp; schedule visit">
+      <bpmn:documentation>Role: THULIR_COORDINATOR / THULIR_LEAD. Stage: ShortListed. Assign one or more THULIR_FIELD_VISITOR members and mint their one-time scoped links.</bpmn:documentation>
+      <bpmn:incoming>Flow_Screen_Shortlist</bpmn:incoming>
+      <bpmn:incoming>Flow_Resume_ShortListed</bpmn:incoming>
+      <bpmn:outgoing>Flow_ScheduleVisit_Decision</bpmn:outgoing>
+      <bpmn:ioSpecification id="InputOutput_ScheduleFieldVisit">
+        <bpmn:dataOutput id="DataOutput_fieldVisitScheduleOutcome" name="fieldVisitScheduleOutcome" />
+        <bpmn:dataOutput id="DataOutput_ScheduleVisit_DecisionReason" name="decisionReason" />
+        <bpmn:dataOutput id="DataOutput_ScheduleVisit_ResumeStage" name="resumeStage" />
+      </bpmn:ioSpecification>
+      <bpmn:dataOutputAssociation id="Association_fieldVisitScheduleOutcome" sourceRef="DataOutput_fieldVisitScheduleOutcome" targetRef="DataObjectReference_fieldVisitScheduleOutcome" />
+      <bpmn:dataOutputAssociation id="Association_ScheduleVisit_DecisionReason" sourceRef="DataOutput_ScheduleVisit_DecisionReason" targetRef="DataObjectReference_decisionReason" />
+      <bpmn:dataOutputAssociation id="Association_ScheduleVisit_ResumeStage" sourceRef="DataOutput_ScheduleVisit_ResumeStage" targetRef="DataObjectReference_resumeStage" />
+    </bpmn:userTask>
+
+    <bpmn:exclusiveGateway id="Gateway_FieldVisitSchedule" name="Visit scheduled?" default="Flow_ScheduleVisit_Invalid">
+      <bpmn:incoming>Flow_ScheduleVisit_Decision</bpmn:incoming>
+      <bpmn:outgoing>Flow_ScheduleVisit_Scheduled</bpmn:outgoing>
+      <bpmn:outgoing>Flow_ScheduleVisit_Hold</bpmn:outgoing>
+      <bpmn:outgoing>Flow_ScheduleVisit_Withdraw</bpmn:outgoing>
+      <bpmn:outgoing>Flow_ScheduleVisit_Reject</bpmn:outgoing>
+      <bpmn:outgoing>Flow_ScheduleVisit_Invalid</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <!-- FieldVisitScheduled: evaluation capture, then Coordinator review -->
+    <bpmn:userTask id="UserTask_RecordFieldVisit" name="Field visitor submits evaluation (or proxy log)">
+      <bpmn:documentation>Role: THULIR_FIELD_VISITOR (one-time link) or THULIR_COORDINATOR proxy. Stage: FieldVisitScheduled. Completing this task records that evaluation(s) are available. It does not advance the application.</bpmn:documentation>
+      <bpmn:incoming>Flow_ScheduleVisit_Scheduled</bpmn:incoming>
+      <bpmn:outgoing>Flow_RecordVisit_Evaluated</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:userTask id="UserTask_ReviewFieldVisit" name="Review field visit evaluation(s) &amp; advance">
+      <bpmn:documentation>Role: THULIR_COORDINATOR / THULIR_LEAD. Stage: FieldVisitScheduled. Review all visitor evaluations or the proxy log. Advancing to FieldVisited invalidates any unused stage tokens. The stage stays FieldVisitScheduled until this review task completes.</bpmn:documentation>
+      <bpmn:incoming>Flow_RecordVisit_Evaluated</bpmn:incoming>
+      <bpmn:incoming>Flow_Resume_FieldVisitScheduled</bpmn:incoming>
+      <bpmn:outgoing>Flow_ReviewVisit_Decision</bpmn:outgoing>
+      <bpmn:ioSpecification id="InputOutput_ReviewFieldVisit">
+        <bpmn:dataOutput id="DataOutput_fieldVisitOutcome" name="fieldVisitOutcome" />
+        <bpmn:dataOutput id="DataOutput_ReviewVisit_DecisionReason" name="decisionReason" />
+        <bpmn:dataOutput id="DataOutput_ReviewVisit_ResumeStage" name="resumeStage" />
+      </bpmn:ioSpecification>
+      <bpmn:dataOutputAssociation id="Association_fieldVisitOutcome" sourceRef="DataOutput_fieldVisitOutcome" targetRef="DataObjectReference_fieldVisitOutcome" />
+      <bpmn:dataOutputAssociation id="Association_ReviewVisit_DecisionReason" sourceRef="DataOutput_ReviewVisit_DecisionReason" targetRef="DataObjectReference_decisionReason" />
+      <bpmn:dataOutputAssociation id="Association_ReviewVisit_ResumeStage" sourceRef="DataOutput_ReviewVisit_ResumeStage" targetRef="DataObjectReference_resumeStage" />
+    </bpmn:userTask>
+
+    <bpmn:exclusiveGateway id="Gateway_FieldVisit" name="Field visit review" default="Flow_ReviewVisit_Invalid">
+      <bpmn:incoming>Flow_ReviewVisit_Decision</bpmn:incoming>
+      <bpmn:outgoing>Flow_ReviewVisit_Passed</bpmn:outgoing>
+      <bpmn:outgoing>Flow_ReviewVisit_Hold</bpmn:outgoing>
+      <bpmn:outgoing>Flow_ReviewVisit_Withdraw</bpmn:outgoing>
+      <bpmn:outgoing>Flow_ReviewVisit_Reject</bpmn:outgoing>
+      <bpmn:outgoing>Flow_ReviewVisit_Invalid</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <!-- FieldVisited -->
+    <bpmn:userTask id="UserTask_ScheduleInterview" name="Schedule interview panel &amp; slot">
+      <bpmn:documentation>Role: THULIR_COORDINATOR / THULIR_LEAD. Stage: FieldVisited. Record panel, date/time and mode. Reschedules are audited.</bpmn:documentation>
+      <bpmn:incoming>Flow_ReviewVisit_Passed</bpmn:incoming>
+      <bpmn:incoming>Flow_Resume_FieldVisited</bpmn:incoming>
+      <bpmn:outgoing>Flow_ScheduleInterview_Decision</bpmn:outgoing>
+      <bpmn:ioSpecification id="InputOutput_ScheduleInterview">
+        <bpmn:dataOutput id="DataOutput_interviewScheduleOutcome" name="interviewScheduleOutcome" />
+        <bpmn:dataOutput id="DataOutput_ScheduleInterview_DecisionReason" name="decisionReason" />
+        <bpmn:dataOutput id="DataOutput_ScheduleInterview_ResumeStage" name="resumeStage" />
+      </bpmn:ioSpecification>
+      <bpmn:dataOutputAssociation id="Association_interviewScheduleOutcome" sourceRef="DataOutput_interviewScheduleOutcome" targetRef="DataObjectReference_interviewScheduleOutcome" />
+      <bpmn:dataOutputAssociation id="Association_ScheduleInterview_DecisionReason" sourceRef="DataOutput_ScheduleInterview_DecisionReason" targetRef="DataObjectReference_decisionReason" />
+      <bpmn:dataOutputAssociation id="Association_ScheduleInterview_ResumeStage" sourceRef="DataOutput_ScheduleInterview_ResumeStage" targetRef="DataObjectReference_resumeStage" />
+    </bpmn:userTask>
+
+    <bpmn:exclusiveGateway id="Gateway_InterviewSchedule" name="Interview scheduled?" default="Flow_ScheduleInterview_Invalid">
+      <bpmn:incoming>Flow_ScheduleInterview_Decision</bpmn:incoming>
+      <bpmn:outgoing>Flow_ScheduleInterview_Scheduled</bpmn:outgoing>
+      <bpmn:outgoing>Flow_ScheduleInterview_Hold</bpmn:outgoing>
+      <bpmn:outgoing>Flow_ScheduleInterview_Withdraw</bpmn:outgoing>
+      <bpmn:outgoing>Flow_ScheduleInterview_Reject</bpmn:outgoing>
+      <bpmn:outgoing>Flow_ScheduleInterview_Invalid</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <!-- InterviewScheduled: complete interview, then Interviewed -->
+    <bpmn:userTask id="UserTask_RecordInterview" name="Complete interview &amp; record structured notes">
+      <bpmn:documentation>Role: THULIR_LEAD / THULIR_COORDINATOR. Stage: InterviewScheduled. Record the structured interview notes. Completing this task moves the application to Interviewed; it does not record the final decision.</bpmn:documentation>
+      <bpmn:incoming>Flow_ScheduleInterview_Scheduled</bpmn:incoming>
+      <bpmn:incoming>Flow_Resume_InterviewScheduled</bpmn:incoming>
+      <bpmn:outgoing>Flow_RecordInterview_Complete</bpmn:outgoing>
+      <bpmn:ioSpecification id="InputOutput_RecordInterview">
+        <bpmn:dataOutput id="DataOutput_interviewNotes" name="interviewNotes" />
+      </bpmn:ioSpecification>
+      <bpmn:dataOutputAssociation id="Association_interviewNotes" sourceRef="DataOutput_interviewNotes" targetRef="DataObjectReference_interviewNotes" />
+    </bpmn:userTask>
+
+    <!-- Interviewed -->
+    <bpmn:userTask id="UserTask_LeadDecision" name="Lead decision: recommend, waitlist, hold or reject">
+      <bpmn:documentation>Role: THULIR_LEAD. Stage: Interviewed. Decide the interview outcome. Rejecting from Interviewed requires THULIR_LEAD plus a HEAD_TRUSTEE / TRUSTEE checker (enforced by the API).</bpmn:documentation>
+      <bpmn:incoming>Flow_RecordInterview_Complete</bpmn:incoming>
+      <bpmn:incoming>Flow_Resume_Interviewed</bpmn:incoming>
+      <bpmn:outgoing>Flow_LeadDecision_Decision</bpmn:outgoing>
+      <bpmn:ioSpecification id="InputOutput_LeadDecision">
+        <bpmn:dataOutput id="DataOutput_interviewOutcome" name="interviewOutcome" />
+        <bpmn:dataOutput id="DataOutput_LeadDecision_DecisionReason" name="decisionReason" />
+        <bpmn:dataOutput id="DataOutput_LeadDecision_ResumeStage" name="resumeStage" />
+      </bpmn:ioSpecification>
+      <bpmn:dataOutputAssociation id="Association_interviewOutcome" sourceRef="DataOutput_interviewOutcome" targetRef="DataObjectReference_interviewOutcome" />
+      <bpmn:dataOutputAssociation id="Association_LeadDecision_DecisionReason" sourceRef="DataOutput_LeadDecision_DecisionReason" targetRef="DataObjectReference_decisionReason" />
+      <bpmn:dataOutputAssociation id="Association_LeadDecision_ResumeStage" sourceRef="DataOutput_LeadDecision_ResumeStage" targetRef="DataObjectReference_resumeStage" />
+    </bpmn:userTask>
+
+    <bpmn:exclusiveGateway id="Gateway_InterviewDecision" name="Lead interview decision" default="Flow_InterviewDecision_Invalid">
+      <bpmn:incoming>Flow_LeadDecision_Decision</bpmn:incoming>
+      <bpmn:outgoing>Flow_InterviewDecision_Recommend</bpmn:outgoing>
+      <bpmn:outgoing>Flow_InterviewDecision_Waitlist</bpmn:outgoing>
+      <bpmn:outgoing>Flow_InterviewDecision_Hold</bpmn:outgoing>
+      <bpmn:outgoing>Flow_InterviewDecision_Withdraw</bpmn:outgoing>
+      <bpmn:outgoing>Flow_InterviewDecision_Reject</bpmn:outgoing>
+      <bpmn:outgoing>Flow_InterviewDecision_Invalid</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:userTask id="UserTask_WaitlistReview" name="Review waitlisted application">
+      <bpmn:documentation>Role: THULIR_LEAD. Stage: Waitlisted. Maintain the ordered waitlist rank. When a seat opens, recommend the application. The waitlist closes at intake cycle close.</bpmn:documentation>
+      <bpmn:incoming>Flow_InterviewDecision_Waitlist</bpmn:incoming>
+      <bpmn:incoming>Flow_Resume_Waitlisted</bpmn:incoming>
+      <bpmn:outgoing>Flow_Waitlist_Decision</bpmn:outgoing>
+      <bpmn:ioSpecification id="InputOutput_WaitlistReview">
+        <bpmn:dataOutput id="DataOutput_waitlistOutcome" name="waitlistOutcome" />
+        <bpmn:dataOutput id="DataOutput_waitlistRank" name="waitlistRank" />
+        <bpmn:dataOutput id="DataOutput_Waitlist_DecisionReason" name="decisionReason" />
+        <bpmn:dataOutput id="DataOutput_Waitlist_ResumeStage" name="resumeStage" />
+      </bpmn:ioSpecification>
+      <bpmn:dataOutputAssociation id="Association_waitlistOutcome" sourceRef="DataOutput_waitlistOutcome" targetRef="DataObjectReference_waitlistOutcome" />
+      <bpmn:dataOutputAssociation id="Association_waitlistRank" sourceRef="DataOutput_waitlistRank" targetRef="DataObjectReference_waitlistRank" />
+      <bpmn:dataOutputAssociation id="Association_Waitlist_DecisionReason" sourceRef="DataOutput_Waitlist_DecisionReason" targetRef="DataObjectReference_decisionReason" />
+      <bpmn:dataOutputAssociation id="Association_Waitlist_ResumeStage" sourceRef="DataOutput_Waitlist_ResumeStage" targetRef="DataObjectReference_resumeStage" />
+    </bpmn:userTask>
+
+    <bpmn:exclusiveGateway id="Gateway_Waitlist" name="Waitlist decision" default="Flow_Waitlist_Invalid">
+      <bpmn:incoming>Flow_Waitlist_Decision</bpmn:incoming>
+      <bpmn:outgoing>Flow_Waitlist_Recommend</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Waitlist_Hold</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Waitlist_Reject</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Waitlist_Invalid</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:userTask id="UserTask_Recommend" name="Record Lead recommendation (maker)">
+      <bpmn:documentation>Role: THULIR_LEAD (maker). Stage: Interviewed / Waitlisted. Record the scholarship recommendation. The applicant is not approved yet and must not be shown as approved.</bpmn:documentation>
+      <bpmn:incoming>Flow_InterviewDecision_Recommend</bpmn:incoming>
+      <bpmn:incoming>Flow_Waitlist_Recommend</bpmn:incoming>
+      <bpmn:outgoing>Flow_Recommend_Decision</bpmn:outgoing>
+      <bpmn:ioSpecification id="InputOutput_Recommend">
+        <bpmn:dataOutput id="DataOutput_recommendationOutcome" name="recommendationOutcome" />
+        <bpmn:dataOutput id="DataOutput_Recommend_DecisionReason" name="decisionReason" />
+        <bpmn:dataOutput id="DataOutput_Recommend_ResumeStage" name="resumeStage" />
+      </bpmn:ioSpecification>
+      <bpmn:dataOutputAssociation id="Association_recommendationOutcome" sourceRef="DataOutput_recommendationOutcome" targetRef="DataObjectReference_recommendationOutcome" />
+      <bpmn:dataOutputAssociation id="Association_Recommend_DecisionReason" sourceRef="DataOutput_Recommend_DecisionReason" targetRef="DataObjectReference_decisionReason" />
+      <bpmn:dataOutputAssociation id="Association_Recommend_ResumeStage" sourceRef="DataOutput_Recommend_ResumeStage" targetRef="DataObjectReference_resumeStage" />
+    </bpmn:userTask>
+
+    <bpmn:exclusiveGateway id="Gateway_Recommendation" name="Recommendation decision" default="Flow_Recommend_Invalid">
+      <bpmn:incoming>Flow_Recommend_Decision</bpmn:incoming>
+      <bpmn:outgoing>Flow_Recommend_Recommend</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Recommend_Hold</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Recommend_Reject</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Recommend_Invalid</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:userTask id="UserTask_Approve" name="Trustee approval (checker, Step-Up MFA)">
+      <bpmn:documentation>Role: HEAD_TRUSTEE / TRUSTEE (checker). Stage: Recommended. Enforce maker_id != checker_id and fresh Step-Up MFA in the API. Rejection here is Trustee-only and audited.</bpmn:documentation>
+      <bpmn:incoming>Flow_Recommend_Recommend</bpmn:incoming>
+      <bpmn:incoming>Flow_Resume_Recommended</bpmn:incoming>
+      <bpmn:outgoing>Flow_Approve_Decision</bpmn:outgoing>
+      <bpmn:ioSpecification id="InputOutput_Approve">
+        <bpmn:dataOutput id="DataOutput_approvalOutcome" name="approvalOutcome" />
+        <bpmn:dataOutput id="DataOutput_Approve_DecisionReason" name="decisionReason" />
+        <bpmn:dataOutput id="DataOutput_Approve_ResumeStage" name="resumeStage" />
+      </bpmn:ioSpecification>
+      <bpmn:dataOutputAssociation id="Association_approvalOutcome" sourceRef="DataOutput_approvalOutcome" targetRef="DataObjectReference_approvalOutcome" />
+      <bpmn:dataOutputAssociation id="Association_Approve_DecisionReason" sourceRef="DataOutput_Approve_DecisionReason" targetRef="DataObjectReference_decisionReason" />
+      <bpmn:dataOutputAssociation id="Association_Approve_ResumeStage" sourceRef="DataOutput_Approve_ResumeStage" targetRef="DataObjectReference_resumeStage" />
+    </bpmn:userTask>
+
+    <bpmn:exclusiveGateway id="Gateway_Approval" name="Approval decision" default="Flow_Approve_Invalid">
+      <bpmn:incoming>Flow_Approve_Decision</bpmn:incoming>
+      <bpmn:outgoing>Flow_Approve_Approve</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Approve_Reject</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Approve_Invalid</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <!-- Approved: offer acceptance window. On Hold is not allowed here. -->
+    <bpmn:userTask id="UserTask_OfferAcceptance" name="Approved: applicant accepts or declines offer">
+      <bpmn:documentation>Role: Applicant (public tracker). Stage: Approved. The applicant must accept the scholarship and current terms within the configured window. A timer interrupts the task when offerWindow elapses.</bpmn:documentation>
+      <bpmn:incoming>Flow_Approve_Approve</bpmn:incoming>
+      <bpmn:outgoing>Flow_Offer_Decision</bpmn:outgoing>
+      <bpmn:ioSpecification id="InputOutput_Offer">
+        <bpmn:dataOutput id="DataOutput_offerOutcome" name="offerOutcome" />
+        <bpmn:dataOutput id="DataOutput_offerTermsVersion" name="offerTermsVersion" />
+      </bpmn:ioSpecification>
+      <bpmn:dataOutputAssociation id="Association_offerOutcome" sourceRef="DataOutput_offerOutcome" targetRef="DataObjectReference_offerOutcome" />
+      <bpmn:dataOutputAssociation id="Association_offerTermsVersion" sourceRef="DataOutput_offerTermsVersion" targetRef="DataObjectReference_offerTermsVersion" />
+    </bpmn:userTask>
+
+    <bpmn:boundaryEvent id="Boundary_OfferExpired" name="Offer window elapsed" attachedToRef="UserTask_OfferAcceptance" cancelActivity="true">
+      <bpmn:outgoing>Flow_Offer_Expired</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="TimerDefinition_OfferWindow">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">${environment.variables.offerWindow}</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+
+    <bpmn:exclusiveGateway id="Gateway_Offer" name="Offer decision" default="Flow_Offer_Invalid">
+      <bpmn:incoming>Flow_Offer_Decision</bpmn:incoming>
+      <bpmn:outgoing>Flow_Offer_Accept</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Offer_Decline</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Offer_Expire</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Offer_Invalid</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:serviceTask id="ServiceTask_ProvisionMember" name="Provision member, thulir_id &amp; student role" implementation="${environment.services.provisionThulirStudent}">
+      <bpmn:incoming>Flow_Offer_Accept</bpmn:incoming>
+      <bpmn:outgoing>Flow_Provision_Enrolled</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <!-- Application On Hold: Submitted through Recommended only -->
+    <bpmn:userTask id="UserTask_ApplicationOnHold" name="Application on hold — resume, withdraw or reject">
+      <bpmn:documentation>Role: THULIR_COORDINATOR / THULIR_LEAD. Application-level hold, distinct from enrolled-student OnHold. Record holdReason and optional holdFollowUpDate. Resume routing uses resumeStage captured by the stage task. Only pre-Approved stages can be held.</bpmn:documentation>
+      <bpmn:incoming>Flow_Screen_Hold</bpmn:incoming>
+      <bpmn:incoming>Flow_ScheduleVisit_Hold</bpmn:incoming>
+      <bpmn:incoming>Flow_ReviewVisit_Hold</bpmn:incoming>
+      <bpmn:incoming>Flow_ScheduleInterview_Hold</bpmn:incoming>
+      <bpmn:incoming>Flow_InterviewDecision_Hold</bpmn:incoming>
+      <bpmn:incoming>Flow_Waitlist_Hold</bpmn:incoming>
+      <bpmn:incoming>Flow_Recommend_Hold</bpmn:incoming>
+      <bpmn:incoming>Flow_Hold_Stay</bpmn:incoming>
+      <bpmn:outgoing>Flow_Hold_Decision</bpmn:outgoing>
+      <bpmn:ioSpecification id="InputOutput_ApplicationOnHold">
+        <bpmn:dataOutput id="DataOutput_holdAction" name="holdAction" />
+        <bpmn:dataOutput id="DataOutput_holdReason" name="holdReason" />
+        <bpmn:dataOutput id="DataOutput_holdFollowUpDate" name="holdFollowUpDate" />
+        <bpmn:dataOutput id="DataOutput_ApplicationOnHold_ResumeStage" name="resumeStage" />
+      </bpmn:ioSpecification>
+      <bpmn:dataOutputAssociation id="Association_holdAction" sourceRef="DataOutput_holdAction" targetRef="DataObjectReference_holdAction" />
+      <bpmn:dataOutputAssociation id="Association_holdReason" sourceRef="DataOutput_holdReason" targetRef="DataObjectReference_holdReason" />
+      <bpmn:dataOutputAssociation id="Association_holdFollowUpDate" sourceRef="DataOutput_holdFollowUpDate" targetRef="DataObjectReference_holdFollowUpDate" />
+      <bpmn:dataOutputAssociation id="Association_ApplicationOnHold_ResumeStage" sourceRef="DataOutput_ApplicationOnHold_ResumeStage" targetRef="DataObjectReference_resumeStage" />
+    </bpmn:userTask>
+
+    <bpmn:boundaryEvent id="Boundary_HoldFollowUp" name="Scheduled follow-up due" attachedToRef="UserTask_ApplicationOnHold" cancelActivity="false">
+      <bpmn:outgoing>Flow_HoldFollowUp_Reminder</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="TimerDefinition_HoldFollowUp">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">${environment.variables.holdFollowUpWindow}</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+
+    <bpmn:exclusiveGateway id="Gateway_Hold" name="Hold decision" default="Flow_Hold_Invalid">
+      <bpmn:incoming>Flow_Hold_Decision</bpmn:incoming>
+      <bpmn:outgoing>Flow_Hold_Resume</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Hold_Withdraw</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Hold_Reject</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Hold_Stay</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Hold_Invalid</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:exclusiveGateway id="Gateway_ResumeStage" name="Resume at saved stage" default="Flow_Resume_Invalid">
+      <bpmn:incoming>Flow_Hold_Resume</bpmn:incoming>
+      <bpmn:incoming>Flow_ResolveResumeStage_Retry</bpmn:incoming>
+      <bpmn:outgoing>Flow_Resume_Submitted</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Resume_ShortListed</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Resume_FieldVisitScheduled</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Resume_FieldVisited</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Resume_InterviewScheduled</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Resume_Interviewed</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Resume_Waitlisted</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Resume_Recommended</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Resume_Invalid</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:userTask id="UserTask_ResolveResumeStage" name="Resolve invalid resume stage (exception)">
+      <bpmn:documentation>Role: THULIR_COORDINATOR / THULIR_LEAD. Exception path when the saved resumeStage is missing or not one of Submitted, ShortListed, FieldVisitScheduled, FieldVisited, InterviewScheduled, Interviewed, Waitlisted or Recommended. The application is not restarted; the caller must correct resumeStage or send the application elsewhere.</bpmn:documentation>
+      <bpmn:incoming>Flow_Resume_Invalid</bpmn:incoming>
+      <bpmn:outgoing>Flow_ResolveResumeStage_Retry</bpmn:outgoing>
+      <bpmn:ioSpecification id="InputOutput_ResolveResumeStage">
+        <bpmn:dataOutput id="DataOutput_ResolveResumeStage_ResumeStage" name="resumeStage" />
+        <bpmn:dataOutput id="DataOutput_ResolveResumeStage_Reason" name="decisionReason" />
+      </bpmn:ioSpecification>
+      <bpmn:dataOutputAssociation id="Association_ResolveResumeStage_ResumeStage" sourceRef="DataOutput_ResolveResumeStage_ResumeStage" targetRef="DataObjectReference_resumeStage" />
+      <bpmn:dataOutputAssociation id="Association_ResolveResumeStage_Reason" sourceRef="DataOutput_ResolveResumeStage_Reason" targetRef="DataObjectReference_decisionReason" />
+    </bpmn:userTask>
+
+    <bpmn:serviceTask id="ServiceTask_NotifyRejected" name="Send rejection notice" implementation="${environment.services.notifyThulirApplicant}">
+      <bpmn:incoming>Flow_Screen_Reject</bpmn:incoming>
+      <bpmn:incoming>Flow_ScheduleVisit_Reject</bpmn:incoming>
+      <bpmn:incoming>Flow_ReviewVisit_Reject</bpmn:incoming>
+      <bpmn:incoming>Flow_ScheduleInterview_Reject</bpmn:incoming>
+      <bpmn:incoming>Flow_InterviewDecision_Reject</bpmn:incoming>
+      <bpmn:incoming>Flow_Waitlist_Reject</bpmn:incoming>
+      <bpmn:incoming>Flow_Recommend_Reject</bpmn:incoming>
+      <bpmn:incoming>Flow_Approve_Reject</bpmn:incoming>
+      <bpmn:incoming>Flow_Hold_Reject</bpmn:incoming>
+      <bpmn:outgoing>Flow_NotifyRejected_End</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="ServiceTask_DecisionException" name="Flag invalid decision (exception)" implementation="${environment.services.flagThulirDecisionException}">
+      <bpmn:incoming>Flow_Screen_Invalid</bpmn:incoming>
+      <bpmn:incoming>Flow_ScheduleVisit_Invalid</bpmn:incoming>
+      <bpmn:incoming>Flow_ReviewVisit_Invalid</bpmn:incoming>
+      <bpmn:incoming>Flow_ScheduleInterview_Invalid</bpmn:incoming>
+      <bpmn:incoming>Flow_InterviewDecision_Invalid</bpmn:incoming>
+      <bpmn:incoming>Flow_Waitlist_Invalid</bpmn:incoming>
+      <bpmn:incoming>Flow_Recommend_Invalid</bpmn:incoming>
+      <bpmn:incoming>Flow_Approve_Invalid</bpmn:incoming>
+      <bpmn:incoming>Flow_Offer_Invalid</bpmn:incoming>
+      <bpmn:incoming>Flow_Hold_Invalid</bpmn:incoming>
+      <bpmn:outgoing>Flow_DecisionException_End</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="ServiceTask_RemindHold" name="Send On Hold follow-up reminder" implementation="${environment.services.remindThulirHold}">
+      <bpmn:incoming>Flow_HoldFollowUp_Reminder</bpmn:incoming>
+      <bpmn:outgoing>Flow_HoldReminder_End</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:endEvent id="EndEvent_Enrolled" name="Enrolled">
+      <bpmn:incoming>Flow_Provision_Enrolled</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="EndEvent_Rejected" name="Rejected">
+      <bpmn:incoming>Flow_NotifyRejected_End</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="EndEvent_Withdrawn" name="Withdrawn">
+      <bpmn:incoming>Flow_Screen_Withdraw</bpmn:incoming>
+      <bpmn:incoming>Flow_ScheduleVisit_Withdraw</bpmn:incoming>
+      <bpmn:incoming>Flow_ReviewVisit_Withdraw</bpmn:incoming>
+      <bpmn:incoming>Flow_ScheduleInterview_Withdraw</bpmn:incoming>
+      <bpmn:incoming>Flow_InterviewDecision_Withdraw</bpmn:incoming>
+      <bpmn:incoming>Flow_Offer_Decline</bpmn:incoming>
+      <bpmn:incoming>Flow_Hold_Withdraw</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="EndEvent_OfferExpired" name="Offer expired">
+      <bpmn:incoming>Flow_Offer_Expire</bpmn:incoming>
+      <bpmn:incoming>Flow_Offer_Expired</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="EndEvent_DecisionException" name="Invalid decision — manual intervention">
+      <bpmn:incoming>Flow_DecisionException_End</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="EndEvent_HoldReminderSent" name="Follow-up reminder sent">
+      <bpmn:incoming>Flow_HoldReminder_End</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <!-- Main flow -->
+    <bpmn:sequenceFlow id="Flow_Start_Screen" sourceRef="StartEvent_ApplicationSubmitted" targetRef="UserTask_Screen" />
+    <bpmn:sequenceFlow id="Flow_Screen_Decision" sourceRef="UserTask_Screen" targetRef="Gateway_Screen" />
+    <bpmn:sequenceFlow id="Flow_Screen_Shortlist" name="shortlist" sourceRef="Gateway_Screen" targetRef="UserTask_ScheduleFieldVisit">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.screenOutcome, 'shortlist')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Screen_Hold" sourceRef="Gateway_Screen" targetRef="UserTask_ApplicationOnHold">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.screenOutcome, 'hold')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Screen_Withdraw" sourceRef="Gateway_Screen" targetRef="EndEvent_Withdrawn">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.screenOutcome, 'withdraw')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Screen_Reject" sourceRef="Gateway_Screen" targetRef="ServiceTask_NotifyRejected">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.screenOutcome, 'reject')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Screen_Invalid" sourceRef="Gateway_Screen" targetRef="ServiceTask_DecisionException" />
+
+    <bpmn:sequenceFlow id="Flow_ScheduleVisit_Decision" sourceRef="UserTask_ScheduleFieldVisit" targetRef="Gateway_FieldVisitSchedule" />
+    <bpmn:sequenceFlow id="Flow_ScheduleVisit_Scheduled" name="scheduled" sourceRef="Gateway_FieldVisitSchedule" targetRef="UserTask_RecordFieldVisit">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.fieldVisitScheduleOutcome, 'scheduled')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_ScheduleVisit_Hold" sourceRef="Gateway_FieldVisitSchedule" targetRef="UserTask_ApplicationOnHold">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.fieldVisitScheduleOutcome, 'hold')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_ScheduleVisit_Withdraw" sourceRef="Gateway_FieldVisitSchedule" targetRef="EndEvent_Withdrawn">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.fieldVisitScheduleOutcome, 'withdraw')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_ScheduleVisit_Reject" sourceRef="Gateway_FieldVisitSchedule" targetRef="ServiceTask_NotifyRejected">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.fieldVisitScheduleOutcome, 'reject')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_ScheduleVisit_Invalid" sourceRef="Gateway_FieldVisitSchedule" targetRef="ServiceTask_DecisionException" />
+
+    <bpmn:sequenceFlow id="Flow_RecordVisit_Evaluated" name="evaluation(s) received" sourceRef="UserTask_RecordFieldVisit" targetRef="UserTask_ReviewFieldVisit" />
+    <bpmn:sequenceFlow id="Flow_ReviewVisit_Decision" sourceRef="UserTask_ReviewFieldVisit" targetRef="Gateway_FieldVisit" />
+    <bpmn:sequenceFlow id="Flow_ReviewVisit_Passed" name="passed" sourceRef="Gateway_FieldVisit" targetRef="UserTask_ScheduleInterview">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.fieldVisitOutcome, 'passed')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_ReviewVisit_Hold" sourceRef="Gateway_FieldVisit" targetRef="UserTask_ApplicationOnHold">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.fieldVisitOutcome, 'hold')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_ReviewVisit_Withdraw" sourceRef="Gateway_FieldVisit" targetRef="EndEvent_Withdrawn">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.fieldVisitOutcome, 'withdraw')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_ReviewVisit_Reject" sourceRef="Gateway_FieldVisit" targetRef="ServiceTask_NotifyRejected">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.fieldVisitOutcome, 'reject')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_ReviewVisit_Invalid" sourceRef="Gateway_FieldVisit" targetRef="ServiceTask_DecisionException" />
+
+    <bpmn:sequenceFlow id="Flow_ScheduleInterview_Decision" sourceRef="UserTask_ScheduleInterview" targetRef="Gateway_InterviewSchedule" />
+    <bpmn:sequenceFlow id="Flow_ScheduleInterview_Scheduled" name="scheduled" sourceRef="Gateway_InterviewSchedule" targetRef="UserTask_RecordInterview">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.interviewScheduleOutcome, 'scheduled')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_ScheduleInterview_Hold" sourceRef="Gateway_InterviewSchedule" targetRef="UserTask_ApplicationOnHold">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.interviewScheduleOutcome, 'hold')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_ScheduleInterview_Withdraw" sourceRef="Gateway_InterviewSchedule" targetRef="EndEvent_Withdrawn">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.interviewScheduleOutcome, 'withdraw')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_ScheduleInterview_Reject" sourceRef="Gateway_InterviewSchedule" targetRef="ServiceTask_NotifyRejected">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.interviewScheduleOutcome, 'reject')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_ScheduleInterview_Invalid" sourceRef="Gateway_InterviewSchedule" targetRef="ServiceTask_DecisionException" />
+
+    <bpmn:sequenceFlow id="Flow_RecordInterview_Complete" sourceRef="UserTask_RecordInterview" targetRef="UserTask_LeadDecision" />
+    <bpmn:sequenceFlow id="Flow_LeadDecision_Decision" sourceRef="UserTask_LeadDecision" targetRef="Gateway_InterviewDecision" />
+    <bpmn:sequenceFlow id="Flow_InterviewDecision_Recommend" name="recommend" sourceRef="Gateway_InterviewDecision" targetRef="UserTask_Recommend">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.interviewOutcome, 'recommend')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_InterviewDecision_Waitlist" name="waitlist" sourceRef="Gateway_InterviewDecision" targetRef="UserTask_WaitlistReview">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.interviewOutcome, 'waitlist')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_InterviewDecision_Hold" sourceRef="Gateway_InterviewDecision" targetRef="UserTask_ApplicationOnHold">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.interviewOutcome, 'hold')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_InterviewDecision_Withdraw" sourceRef="Gateway_InterviewDecision" targetRef="EndEvent_Withdrawn">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.interviewOutcome, 'withdraw')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_InterviewDecision_Reject" sourceRef="Gateway_InterviewDecision" targetRef="ServiceTask_NotifyRejected">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.interviewOutcome, 'reject')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_InterviewDecision_Invalid" sourceRef="Gateway_InterviewDecision" targetRef="ServiceTask_DecisionException" />
+
+    <bpmn:sequenceFlow id="Flow_Waitlist_Decision" sourceRef="UserTask_WaitlistReview" targetRef="Gateway_Waitlist" />
+    <bpmn:sequenceFlow id="Flow_Waitlist_Recommend" name="recommend" sourceRef="Gateway_Waitlist" targetRef="UserTask_Recommend">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.waitlistOutcome, 'recommend')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Waitlist_Hold" sourceRef="Gateway_Waitlist" targetRef="UserTask_ApplicationOnHold">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.waitlistOutcome, 'hold')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Waitlist_Reject" sourceRef="Gateway_Waitlist" targetRef="ServiceTask_NotifyRejected">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.waitlistOutcome, 'reject')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Waitlist_Invalid" sourceRef="Gateway_Waitlist" targetRef="ServiceTask_DecisionException" />
+
+    <bpmn:sequenceFlow id="Flow_Recommend_Decision" sourceRef="UserTask_Recommend" targetRef="Gateway_Recommendation" />
+    <bpmn:sequenceFlow id="Flow_Recommend_Recommend" name="recommend" sourceRef="Gateway_Recommendation" targetRef="UserTask_Approve">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.recommendationOutcome, 'recommend')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Recommend_Hold" sourceRef="Gateway_Recommendation" targetRef="UserTask_ApplicationOnHold">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.recommendationOutcome, 'hold')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Recommend_Reject" sourceRef="Gateway_Recommendation" targetRef="ServiceTask_NotifyRejected">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.recommendationOutcome, 'reject')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Recommend_Invalid" sourceRef="Gateway_Recommendation" targetRef="ServiceTask_DecisionException" />
+
+    <bpmn:sequenceFlow id="Flow_Approve_Decision" sourceRef="UserTask_Approve" targetRef="Gateway_Approval" />
+    <bpmn:sequenceFlow id="Flow_Approve_Approve" name="approve" sourceRef="Gateway_Approval" targetRef="UserTask_OfferAcceptance">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.approvalOutcome, 'approve')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Approve_Reject" sourceRef="Gateway_Approval" targetRef="ServiceTask_NotifyRejected">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.approvalOutcome, 'reject')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Approve_Invalid" sourceRef="Gateway_Approval" targetRef="ServiceTask_DecisionException" />
+
+    <bpmn:sequenceFlow id="Flow_Offer_Decision" sourceRef="UserTask_OfferAcceptance" targetRef="Gateway_Offer" />
+    <bpmn:sequenceFlow id="Flow_Offer_Accept" name="accept" sourceRef="Gateway_Offer" targetRef="ServiceTask_ProvisionMember">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.offerOutcome, 'accept')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Offer_Decline" name="decline" sourceRef="Gateway_Offer" targetRef="EndEvent_Withdrawn">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.offerOutcome, 'decline')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Offer_Expire" name="expired" sourceRef="Gateway_Offer" targetRef="EndEvent_OfferExpired">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.offerOutcome, 'expire')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Offer_Invalid" sourceRef="Gateway_Offer" targetRef="ServiceTask_DecisionException" />
+    <bpmn:sequenceFlow id="Flow_Offer_Expired" sourceRef="Boundary_OfferExpired" targetRef="EndEvent_OfferExpired" />
+    <bpmn:sequenceFlow id="Flow_Provision_Enrolled" sourceRef="ServiceTask_ProvisionMember" targetRef="EndEvent_Enrolled" />
+
+    <bpmn:sequenceFlow id="Flow_Hold_Decision" sourceRef="UserTask_ApplicationOnHold" targetRef="Gateway_Hold" />
+    <bpmn:sequenceFlow id="Flow_Hold_Resume" name="resume" sourceRef="Gateway_Hold" targetRef="Gateway_ResumeStage">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.holdAction, 'resume')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Hold_Withdraw" sourceRef="Gateway_Hold" targetRef="EndEvent_Withdrawn">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.holdAction, 'withdraw')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Hold_Reject" sourceRef="Gateway_Hold" targetRef="ServiceTask_NotifyRejected">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.holdAction, 'reject')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Hold_Stay" sourceRef="Gateway_Hold" targetRef="UserTask_ApplicationOnHold">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.holdAction, 'stay')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Hold_Invalid" sourceRef="Gateway_Hold" targetRef="ServiceTask_DecisionException" />
+    <bpmn:sequenceFlow id="Flow_HoldFollowUp_Reminder" sourceRef="Boundary_HoldFollowUp" targetRef="ServiceTask_RemindHold" />
+    <bpmn:sequenceFlow id="Flow_HoldReminder_End" sourceRef="ServiceTask_RemindHold" targetRef="EndEvent_HoldReminderSent" />
+
+    <bpmn:sequenceFlow id="Flow_Resume_Submitted" sourceRef="Gateway_ResumeStage" targetRef="UserTask_Screen">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.resumeStage, 'Submitted')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Resume_ShortListed" sourceRef="Gateway_ResumeStage" targetRef="UserTask_ScheduleFieldVisit">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.resumeStage, 'ShortListed')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Resume_FieldVisitScheduled" sourceRef="Gateway_ResumeStage" targetRef="UserTask_ReviewFieldVisit">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.resumeStage, 'FieldVisitScheduled')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Resume_FieldVisited" sourceRef="Gateway_ResumeStage" targetRef="UserTask_ScheduleInterview">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.resumeStage, 'FieldVisited')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Resume_InterviewScheduled" sourceRef="Gateway_ResumeStage" targetRef="UserTask_RecordInterview">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.resumeStage, 'InterviewScheduled')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Resume_Interviewed" sourceRef="Gateway_ResumeStage" targetRef="UserTask_LeadDecision">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.resumeStage, 'Interviewed')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Resume_Waitlisted" sourceRef="Gateway_ResumeStage" targetRef="UserTask_WaitlistReview">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.resumeStage, 'Waitlisted')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Resume_Recommended" sourceRef="Gateway_ResumeStage" targetRef="UserTask_Approve">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.resumeStage, 'Recommended')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Resume_Invalid" sourceRef="Gateway_ResumeStage" targetRef="UserTask_ResolveResumeStage" />
+    <bpmn:sequenceFlow id="Flow_ResolveResumeStage_Retry" sourceRef="UserTask_ResolveResumeStage" targetRef="Gateway_ResumeStage" />
+
+    <bpmn:sequenceFlow id="Flow_NotifyRejected_End" sourceRef="ServiceTask_NotifyRejected" targetRef="EndEvent_Rejected" />
+    <bpmn:sequenceFlow id="Flow_DecisionException_End" sourceRef="ServiceTask_DecisionException" targetRef="EndEvent_DecisionException" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_ThulirRecruitment">
+    <bpmndi:BPMNPlane id="BPMNPlane_ThulirRecruitment" bpmnElement="Process_ThulirApplicationRecruitment">
+      <bpmndi:BPMNShape id="Lane_Applicant_di" bpmnElement="Lane_Applicant" isHorizontal="false">
+        <dc:Bounds x="100" y="60" width="320" height="2180" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_FieldVisitor_di" bpmnElement="Lane_FieldVisitor" isHorizontal="false">
+        <dc:Bounds x="450" y="60" width="250" height="2180" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Coordinator_di" bpmnElement="Lane_Coordinator" isHorizontal="false">
+        <dc:Bounds x="730" y="60" width="500" height="2180" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Lead_di" bpmnElement="Lane_Lead" isHorizontal="false">
+        <dc:Bounds x="1260" y="60" width="290" height="2180" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Trustee_di" bpmnElement="Lane_Trustee" isHorizontal="false">
+        <dc:Bounds x="1580" y="60" width="260" height="2180" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="StartEvent_ApplicationSubmitted_di" bpmnElement="StartEvent_ApplicationSubmitted">
+        <dc:Bounds x="240" y="80" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="UserTask_Screen_di" bpmnElement="UserTask_Screen">
+        <dc:Bounds x="750" y="160" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Screen_di" bpmnElement="Gateway_Screen" isMarkerVisible="true">
+        <dc:Bounds x="960" y="175" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="UserTask_ScheduleFieldVisit_di" bpmnElement="UserTask_ScheduleFieldVisit">
+        <dc:Bounds x="750" y="280" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_FieldVisitSchedule_di" bpmnElement="Gateway_FieldVisitSchedule" isMarkerVisible="true">
+        <dc:Bounds x="960" y="295" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="UserTask_RecordFieldVisit_di" bpmnElement="UserTask_RecordFieldVisit">
+        <dc:Bounds x="490" y="400" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="UserTask_ReviewFieldVisit_di" bpmnElement="UserTask_ReviewFieldVisit">
+        <dc:Bounds x="750" y="520" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_FieldVisit_di" bpmnElement="Gateway_FieldVisit" isMarkerVisible="true">
+        <dc:Bounds x="960" y="535" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="UserTask_ScheduleInterview_di" bpmnElement="UserTask_ScheduleInterview">
+        <dc:Bounds x="750" y="640" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_InterviewSchedule_di" bpmnElement="Gateway_InterviewSchedule" isMarkerVisible="true">
+        <dc:Bounds x="960" y="655" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="UserTask_RecordInterview_di" bpmnElement="UserTask_RecordInterview">
+        <dc:Bounds x="1285" y="760" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="UserTask_LeadDecision_di" bpmnElement="UserTask_LeadDecision">
+        <dc:Bounds x="1285" y="880" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_InterviewDecision_di" bpmnElement="Gateway_InterviewDecision" isMarkerVisible="true">
+        <dc:Bounds x="1465" y="895" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="UserTask_WaitlistReview_di" bpmnElement="UserTask_WaitlistReview">
+        <dc:Bounds x="1285" y="1000" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Waitlist_di" bpmnElement="Gateway_Waitlist" isMarkerVisible="true">
+        <dc:Bounds x="1465" y="1015" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="UserTask_Recommend_di" bpmnElement="UserTask_Recommend">
+        <dc:Bounds x="1285" y="1120" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Recommendation_di" bpmnElement="Gateway_Recommendation" isMarkerVisible="true">
+        <dc:Bounds x="1465" y="1135" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="UserTask_Approve_di" bpmnElement="UserTask_Approve">
+        <dc:Bounds x="1605" y="1240" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Approval_di" bpmnElement="Gateway_Approval" isMarkerVisible="true">
+        <dc:Bounds x="1780" y="1255" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="UserTask_OfferAcceptance_di" bpmnElement="UserTask_OfferAcceptance">
+        <dc:Bounds x="140" y="1360" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Offer_di" bpmnElement="Gateway_Offer" isMarkerVisible="true">
+        <dc:Bounds x="340" y="1375" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Boundary_OfferExpired_di" bpmnElement="Boundary_OfferExpired">
+        <dc:Bounds x="207" y="1440" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ServiceTask_ProvisionMember_di" bpmnElement="ServiceTask_ProvisionMember">
+        <dc:Bounds x="750" y="1360" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_Enrolled_di" bpmnElement="EndEvent_Enrolled">
+        <dc:Bounds x="140" y="1480" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_Withdrawn_di" bpmnElement="EndEvent_Withdrawn">
+        <dc:Bounds x="140" y="1620" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_OfferExpired_di" bpmnElement="EndEvent_OfferExpired">
+        <dc:Bounds x="140" y="1740" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ServiceTask_NotifyRejected_di" bpmnElement="ServiceTask_NotifyRejected">
+        <dc:Bounds x="750" y="1480" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_Rejected_di" bpmnElement="EndEvent_Rejected">
+        <dc:Bounds x="1040" y="1490" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ServiceTask_DecisionException_di" bpmnElement="ServiceTask_DecisionException">
+        <dc:Bounds x="750" y="1600" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_DecisionException_di" bpmnElement="EndEvent_DecisionException">
+        <dc:Bounds x="1040" y="1610" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="UserTask_ApplicationOnHold_di" bpmnElement="UserTask_ApplicationOnHold">
+        <dc:Bounds x="750" y="1840" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Hold_di" bpmnElement="Gateway_Hold" isMarkerVisible="true">
+        <dc:Bounds x="960" y="1855" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_ResumeStage_di" bpmnElement="Gateway_ResumeStage" isMarkerVisible="true">
+        <dc:Bounds x="1040" y="1855" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Boundary_HoldFollowUp_di" bpmnElement="Boundary_HoldFollowUp">
+        <dc:Bounds x="802" y="1920" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="UserTask_ResolveResumeStage_di" bpmnElement="UserTask_ResolveResumeStage">
+        <dc:Bounds x="750" y="1980" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ServiceTask_RemindHold_di" bpmnElement="ServiceTask_RemindHold">
+        <dc:Bounds x="1040" y="1980" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_HoldReminderSent_di" bpmnElement="EndEvent_HoldReminderSent">
+        <dc:Bounds x="1040" y="2100" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_Start_Screen_di" bpmnElement="Flow_Start_Screen">
+        <di:waypoint x="258" y="116" />
+        <di:waypoint x="258" y="130" />
+        <di:waypoint x="835" y="130" />
+        <di:waypoint x="835" y="160" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Screen_Decision_di" bpmnElement="Flow_Screen_Decision">
+        <di:waypoint x="920" y="200" />
+        <di:waypoint x="960" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Screen_Shortlist_di" bpmnElement="Flow_Screen_Shortlist">
+        <di:waypoint x="985" y="225" />
+        <di:waypoint x="985" y="260" />
+        <di:waypoint x="835" y="260" />
+        <di:waypoint x="835" y="280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Screen_Hold_di" bpmnElement="Flow_Screen_Hold">
+        <di:waypoint x="985" y="225" />
+        <di:waypoint x="985" y="245" />
+        <di:waypoint x="1850" y="245" />
+        <di:waypoint x="1850" y="1820" />
+        <di:waypoint x="835" y="1820" />
+        <di:waypoint x="835" y="1840" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Screen_Withdraw_di" bpmnElement="Flow_Screen_Withdraw">
+        <di:waypoint x="985" y="225" />
+        <di:waypoint x="985" y="245" />
+        <di:waypoint x="60" y="245" />
+        <di:waypoint x="60" y="1638" />
+        <di:waypoint x="140" y="1638" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Screen_Reject_di" bpmnElement="Flow_Screen_Reject">
+        <di:waypoint x="985" y="225" />
+        <di:waypoint x="985" y="245" />
+        <di:waypoint x="1870" y="245" />
+        <di:waypoint x="1870" y="1450" />
+        <di:waypoint x="835" y="1450" />
+        <di:waypoint x="835" y="1480" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Screen_Invalid_di" bpmnElement="Flow_Screen_Invalid">
+        <di:waypoint x="985" y="225" />
+        <di:waypoint x="985" y="245" />
+        <di:waypoint x="1890" y="245" />
+        <di:waypoint x="1890" y="1570" />
+        <di:waypoint x="835" y="1570" />
+        <di:waypoint x="835" y="1600" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ScheduleVisit_Decision_di" bpmnElement="Flow_ScheduleVisit_Decision">
+        <di:waypoint x="920" y="320" />
+        <di:waypoint x="960" y="320" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ScheduleVisit_Scheduled_di" bpmnElement="Flow_ScheduleVisit_Scheduled">
+        <di:waypoint x="985" y="345" />
+        <di:waypoint x="985" y="380" />
+        <di:waypoint x="575" y="380" />
+        <di:waypoint x="575" y="400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ScheduleVisit_Hold_di" bpmnElement="Flow_ScheduleVisit_Hold">
+        <di:waypoint x="985" y="345" />
+        <di:waypoint x="985" y="365" />
+        <di:waypoint x="1850" y="365" />
+        <di:waypoint x="1850" y="1820" />
+        <di:waypoint x="835" y="1820" />
+        <di:waypoint x="835" y="1840" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ScheduleVisit_Withdraw_di" bpmnElement="Flow_ScheduleVisit_Withdraw">
+        <di:waypoint x="985" y="345" />
+        <di:waypoint x="985" y="365" />
+        <di:waypoint x="60" y="365" />
+        <di:waypoint x="60" y="1638" />
+        <di:waypoint x="140" y="1638" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ScheduleVisit_Reject_di" bpmnElement="Flow_ScheduleVisit_Reject">
+        <di:waypoint x="985" y="345" />
+        <di:waypoint x="985" y="365" />
+        <di:waypoint x="1870" y="365" />
+        <di:waypoint x="1870" y="1450" />
+        <di:waypoint x="835" y="1450" />
+        <di:waypoint x="835" y="1480" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ScheduleVisit_Invalid_di" bpmnElement="Flow_ScheduleVisit_Invalid">
+        <di:waypoint x="985" y="345" />
+        <di:waypoint x="985" y="365" />
+        <di:waypoint x="1890" y="365" />
+        <di:waypoint x="1890" y="1570" />
+        <di:waypoint x="835" y="1570" />
+        <di:waypoint x="835" y="1600" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_RecordVisit_Evaluated_di" bpmnElement="Flow_RecordVisit_Evaluated">
+        <di:waypoint x="575" y="480" />
+        <di:waypoint x="575" y="500" />
+        <di:waypoint x="835" y="500" />
+        <di:waypoint x="835" y="520" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ReviewVisit_Decision_di" bpmnElement="Flow_ReviewVisit_Decision">
+        <di:waypoint x="920" y="560" />
+        <di:waypoint x="960" y="560" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ReviewVisit_Passed_di" bpmnElement="Flow_ReviewVisit_Passed">
+        <di:waypoint x="985" y="585" />
+        <di:waypoint x="985" y="620" />
+        <di:waypoint x="835" y="620" />
+        <di:waypoint x="835" y="640" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ReviewVisit_Hold_di" bpmnElement="Flow_ReviewVisit_Hold">
+        <di:waypoint x="985" y="585" />
+        <di:waypoint x="985" y="605" />
+        <di:waypoint x="1850" y="605" />
+        <di:waypoint x="1850" y="1820" />
+        <di:waypoint x="835" y="1820" />
+        <di:waypoint x="835" y="1840" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ReviewVisit_Withdraw_di" bpmnElement="Flow_ReviewVisit_Withdraw">
+        <di:waypoint x="985" y="585" />
+        <di:waypoint x="985" y="605" />
+        <di:waypoint x="60" y="605" />
+        <di:waypoint x="60" y="1638" />
+        <di:waypoint x="140" y="1638" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ReviewVisit_Reject_di" bpmnElement="Flow_ReviewVisit_Reject">
+        <di:waypoint x="985" y="585" />
+        <di:waypoint x="985" y="605" />
+        <di:waypoint x="1870" y="605" />
+        <di:waypoint x="1870" y="1450" />
+        <di:waypoint x="835" y="1450" />
+        <di:waypoint x="835" y="1480" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ReviewVisit_Invalid_di" bpmnElement="Flow_ReviewVisit_Invalid">
+        <di:waypoint x="985" y="585" />
+        <di:waypoint x="985" y="605" />
+        <di:waypoint x="1890" y="605" />
+        <di:waypoint x="1890" y="1570" />
+        <di:waypoint x="835" y="1570" />
+        <di:waypoint x="835" y="1600" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ScheduleInterview_Decision_di" bpmnElement="Flow_ScheduleInterview_Decision">
+        <di:waypoint x="920" y="680" />
+        <di:waypoint x="960" y="680" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ScheduleInterview_Scheduled_di" bpmnElement="Flow_ScheduleInterview_Scheduled">
+        <di:waypoint x="1010" y="680" />
+        <di:waypoint x="1245" y="680" />
+        <di:waypoint x="1245" y="800" />
+        <di:waypoint x="1285" y="800" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ScheduleInterview_Hold_di" bpmnElement="Flow_ScheduleInterview_Hold">
+        <di:waypoint x="985" y="705" />
+        <di:waypoint x="985" y="725" />
+        <di:waypoint x="1850" y="725" />
+        <di:waypoint x="1850" y="1820" />
+        <di:waypoint x="835" y="1820" />
+        <di:waypoint x="835" y="1840" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ScheduleInterview_Withdraw_di" bpmnElement="Flow_ScheduleInterview_Withdraw">
+        <di:waypoint x="985" y="705" />
+        <di:waypoint x="985" y="725" />
+        <di:waypoint x="60" y="725" />
+        <di:waypoint x="60" y="1638" />
+        <di:waypoint x="140" y="1638" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ScheduleInterview_Reject_di" bpmnElement="Flow_ScheduleInterview_Reject">
+        <di:waypoint x="985" y="705" />
+        <di:waypoint x="985" y="725" />
+        <di:waypoint x="1870" y="725" />
+        <di:waypoint x="1870" y="1450" />
+        <di:waypoint x="835" y="1450" />
+        <di:waypoint x="835" y="1480" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ScheduleInterview_Invalid_di" bpmnElement="Flow_ScheduleInterview_Invalid">
+        <di:waypoint x="985" y="705" />
+        <di:waypoint x="985" y="725" />
+        <di:waypoint x="1890" y="725" />
+        <di:waypoint x="1890" y="1570" />
+        <di:waypoint x="835" y="1570" />
+        <di:waypoint x="835" y="1600" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_RecordInterview_Complete_di" bpmnElement="Flow_RecordInterview_Complete">
+        <di:waypoint x="1370" y="840" />
+        <di:waypoint x="1370" y="880" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_LeadDecision_Decision_di" bpmnElement="Flow_LeadDecision_Decision">
+        <di:waypoint x="1455" y="920" />
+        <di:waypoint x="1465" y="920" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_InterviewDecision_Recommend_di" bpmnElement="Flow_InterviewDecision_Recommend">
+        <di:waypoint x="1490" y="945" />
+        <di:waypoint x="1490" y="1095" />
+        <di:waypoint x="1370" y="1095" />
+        <di:waypoint x="1370" y="1120" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_InterviewDecision_Waitlist_di" bpmnElement="Flow_InterviewDecision_Waitlist">
+        <di:waypoint x="1465" y="920" />
+        <di:waypoint x="1255" y="920" />
+        <di:waypoint x="1255" y="1040" />
+        <di:waypoint x="1285" y="1040" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_InterviewDecision_Hold_di" bpmnElement="Flow_InterviewDecision_Hold">
+        <di:waypoint x="1490" y="945" />
+        <di:waypoint x="1490" y="965" />
+        <di:waypoint x="1850" y="965" />
+        <di:waypoint x="1850" y="1820" />
+        <di:waypoint x="835" y="1820" />
+        <di:waypoint x="835" y="1840" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_InterviewDecision_Withdraw_di" bpmnElement="Flow_InterviewDecision_Withdraw">
+        <di:waypoint x="1490" y="945" />
+        <di:waypoint x="1490" y="965" />
+        <di:waypoint x="60" y="965" />
+        <di:waypoint x="60" y="1638" />
+        <di:waypoint x="140" y="1638" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_InterviewDecision_Reject_di" bpmnElement="Flow_InterviewDecision_Reject">
+        <di:waypoint x="1490" y="945" />
+        <di:waypoint x="1490" y="965" />
+        <di:waypoint x="1870" y="965" />
+        <di:waypoint x="1870" y="1450" />
+        <di:waypoint x="835" y="1450" />
+        <di:waypoint x="835" y="1480" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_InterviewDecision_Invalid_di" bpmnElement="Flow_InterviewDecision_Invalid">
+        <di:waypoint x="1490" y="945" />
+        <di:waypoint x="1490" y="965" />
+        <di:waypoint x="1890" y="965" />
+        <di:waypoint x="1890" y="1570" />
+        <di:waypoint x="835" y="1570" />
+        <di:waypoint x="835" y="1600" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Waitlist_Decision_di" bpmnElement="Flow_Waitlist_Decision">
+        <di:waypoint x="1455" y="1040" />
+        <di:waypoint x="1465" y="1040" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Waitlist_Recommend_di" bpmnElement="Flow_Waitlist_Recommend">
+        <di:waypoint x="1490" y="1065" />
+        <di:waypoint x="1490" y="1105" />
+        <di:waypoint x="1370" y="1105" />
+        <di:waypoint x="1370" y="1120" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Waitlist_Hold_di" bpmnElement="Flow_Waitlist_Hold">
+        <di:waypoint x="1490" y="1065" />
+        <di:waypoint x="1490" y="1085" />
+        <di:waypoint x="1850" y="1085" />
+        <di:waypoint x="1850" y="1820" />
+        <di:waypoint x="835" y="1820" />
+        <di:waypoint x="835" y="1840" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Waitlist_Reject_di" bpmnElement="Flow_Waitlist_Reject">
+        <di:waypoint x="1490" y="1065" />
+        <di:waypoint x="1490" y="1085" />
+        <di:waypoint x="1870" y="1085" />
+        <di:waypoint x="1870" y="1450" />
+        <di:waypoint x="835" y="1450" />
+        <di:waypoint x="835" y="1480" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Waitlist_Invalid_di" bpmnElement="Flow_Waitlist_Invalid">
+        <di:waypoint x="1490" y="1065" />
+        <di:waypoint x="1490" y="1085" />
+        <di:waypoint x="1890" y="1085" />
+        <di:waypoint x="1890" y="1570" />
+        <di:waypoint x="835" y="1570" />
+        <di:waypoint x="835" y="1600" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Recommend_Decision_di" bpmnElement="Flow_Recommend_Decision">
+        <di:waypoint x="1455" y="1160" />
+        <di:waypoint x="1465" y="1160" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Recommend_Recommend_di" bpmnElement="Flow_Recommend_Recommend">
+        <di:waypoint x="1515" y="1160" />
+        <di:waypoint x="1540" y="1160" />
+        <di:waypoint x="1540" y="1280" />
+        <di:waypoint x="1605" y="1280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Recommend_Hold_di" bpmnElement="Flow_Recommend_Hold">
+        <di:waypoint x="1490" y="1185" />
+        <di:waypoint x="1490" y="1205" />
+        <di:waypoint x="1850" y="1205" />
+        <di:waypoint x="1850" y="1820" />
+        <di:waypoint x="835" y="1820" />
+        <di:waypoint x="835" y="1840" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Recommend_Reject_di" bpmnElement="Flow_Recommend_Reject">
+        <di:waypoint x="1490" y="1185" />
+        <di:waypoint x="1490" y="1205" />
+        <di:waypoint x="1870" y="1205" />
+        <di:waypoint x="1870" y="1450" />
+        <di:waypoint x="835" y="1450" />
+        <di:waypoint x="835" y="1480" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Recommend_Invalid_di" bpmnElement="Flow_Recommend_Invalid">
+        <di:waypoint x="1490" y="1185" />
+        <di:waypoint x="1490" y="1205" />
+        <di:waypoint x="1890" y="1205" />
+        <di:waypoint x="1890" y="1570" />
+        <di:waypoint x="835" y="1570" />
+        <di:waypoint x="835" y="1600" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Approve_Decision_di" bpmnElement="Flow_Approve_Decision">
+        <di:waypoint x="1775" y="1280" />
+        <di:waypoint x="1780" y="1280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Approve_Approve_di" bpmnElement="Flow_Approve_Approve">
+        <di:waypoint x="1805" y="1305" />
+        <di:waypoint x="1805" y="1330" />
+        <di:waypoint x="225" y="1330" />
+        <di:waypoint x="225" y="1360" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Approve_Reject_di" bpmnElement="Flow_Approve_Reject">
+        <di:waypoint x="1805" y="1305" />
+        <di:waypoint x="1805" y="1325" />
+        <di:waypoint x="1870" y="1325" />
+        <di:waypoint x="1870" y="1450" />
+        <di:waypoint x="835" y="1450" />
+        <di:waypoint x="835" y="1480" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Approve_Invalid_di" bpmnElement="Flow_Approve_Invalid">
+        <di:waypoint x="1805" y="1305" />
+        <di:waypoint x="1805" y="1325" />
+        <di:waypoint x="1890" y="1325" />
+        <di:waypoint x="1890" y="1570" />
+        <di:waypoint x="835" y="1570" />
+        <di:waypoint x="835" y="1600" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Offer_Decision_di" bpmnElement="Flow_Offer_Decision">
+        <di:waypoint x="310" y="1400" />
+        <di:waypoint x="340" y="1400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Offer_Accept_di" bpmnElement="Flow_Offer_Accept">
+        <di:waypoint x="390" y="1400" />
+        <di:waypoint x="750" y="1400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Offer_Decline_di" bpmnElement="Flow_Offer_Decline">
+        <di:waypoint x="365" y="1425" />
+        <di:waypoint x="365" y="1445" />
+        <di:waypoint x="60" y="1445" />
+        <di:waypoint x="60" y="1638" />
+        <di:waypoint x="140" y="1638" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Offer_Expire_di" bpmnElement="Flow_Offer_Expire">
+        <di:waypoint x="365" y="1425" />
+        <di:waypoint x="365" y="1710" />
+        <di:waypoint x="158" y="1710" />
+        <di:waypoint x="158" y="1740" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Offer_Invalid_di" bpmnElement="Flow_Offer_Invalid">
+        <di:waypoint x="365" y="1425" />
+        <di:waypoint x="365" y="1445" />
+        <di:waypoint x="1890" y="1445" />
+        <di:waypoint x="1890" y="1570" />
+        <di:waypoint x="835" y="1570" />
+        <di:waypoint x="835" y="1600" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Offer_Expired_di" bpmnElement="Flow_Offer_Expired">
+        <di:waypoint x="225" y="1476" />
+        <di:waypoint x="225" y="1530" />
+        <di:waypoint x="100" y="1530" />
+        <di:waypoint x="100" y="1758" />
+        <di:waypoint x="140" y="1758" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Provision_Enrolled_di" bpmnElement="Flow_Provision_Enrolled">
+        <di:waypoint x="835" y="1440" />
+        <di:waypoint x="835" y="1460" />
+        <di:waypoint x="158" y="1460" />
+        <di:waypoint x="158" y="1480" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Hold_Decision_di" bpmnElement="Flow_Hold_Decision">
+        <di:waypoint x="920" y="1880" />
+        <di:waypoint x="960" y="1880" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Hold_Resume_di" bpmnElement="Flow_Hold_Resume">
+        <di:waypoint x="1010" y="1880" />
+        <di:waypoint x="1040" y="1880" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Hold_Withdraw_di" bpmnElement="Flow_Hold_Withdraw">
+        <di:waypoint x="985" y="1855" />
+        <di:waypoint x="985" y="1800" />
+        <di:waypoint x="60" y="1800" />
+        <di:waypoint x="60" y="1638" />
+        <di:waypoint x="140" y="1638" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Hold_Reject_di" bpmnElement="Flow_Hold_Reject">
+        <di:waypoint x="985" y="1905" />
+        <di:waypoint x="985" y="1925" />
+        <di:waypoint x="1870" y="1925" />
+        <di:waypoint x="1870" y="1450" />
+        <di:waypoint x="835" y="1450" />
+        <di:waypoint x="835" y="1480" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Hold_Stay_di" bpmnElement="Flow_Hold_Stay">
+        <di:waypoint x="960" y="1880" />
+        <di:waypoint x="920" y="1880" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Hold_Invalid_di" bpmnElement="Flow_Hold_Invalid">
+        <di:waypoint x="985" y="1905" />
+        <di:waypoint x="985" y="1925" />
+        <di:waypoint x="1890" y="1925" />
+        <di:waypoint x="1890" y="1570" />
+        <di:waypoint x="835" y="1570" />
+        <di:waypoint x="835" y="1600" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_HoldFollowUp_Reminder_di" bpmnElement="Flow_HoldFollowUp_Reminder">
+        <di:waypoint x="820" y="1956" />
+        <di:waypoint x="820" y="1965" />
+        <di:waypoint x="1125" y="1965" />
+        <di:waypoint x="1125" y="1980" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_HoldReminder_End_di" bpmnElement="Flow_HoldReminder_End">
+        <di:waypoint x="1125" y="2060" />
+        <di:waypoint x="1125" y="2080" />
+        <di:waypoint x="1058" y="2080" />
+        <di:waypoint x="1058" y="2100" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Resume_Submitted_di" bpmnElement="Flow_Resume_Submitted">
+        <di:waypoint x="1065" y="1855" />
+        <di:waypoint x="1065" y="1800" />
+        <di:waypoint x="720" y="1800" />
+        <di:waypoint x="720" y="200" />
+        <di:waypoint x="750" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Resume_ShortListed_di" bpmnElement="Flow_Resume_ShortListed">
+        <di:waypoint x="1065" y="1855" />
+        <di:waypoint x="1065" y="1800" />
+        <di:waypoint x="720" y="1800" />
+        <di:waypoint x="720" y="320" />
+        <di:waypoint x="750" y="320" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Resume_FieldVisitScheduled_di" bpmnElement="Flow_Resume_FieldVisitScheduled">
+        <di:waypoint x="1065" y="1855" />
+        <di:waypoint x="1065" y="1800" />
+        <di:waypoint x="720" y="1800" />
+        <di:waypoint x="720" y="560" />
+        <di:waypoint x="750" y="560" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Resume_FieldVisited_di" bpmnElement="Flow_Resume_FieldVisited">
+        <di:waypoint x="1065" y="1855" />
+        <di:waypoint x="1065" y="1800" />
+        <di:waypoint x="720" y="1800" />
+        <di:waypoint x="720" y="680" />
+        <di:waypoint x="750" y="680" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Resume_InterviewScheduled_di" bpmnElement="Flow_Resume_InterviewScheduled">
+        <di:waypoint x="1090" y="1880" />
+        <di:waypoint x="1245" y="1880" />
+        <di:waypoint x="1245" y="800" />
+        <di:waypoint x="1285" y="800" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Resume_Interviewed_di" bpmnElement="Flow_Resume_Interviewed">
+        <di:waypoint x="1090" y="1880" />
+        <di:waypoint x="1245" y="1880" />
+        <di:waypoint x="1245" y="920" />
+        <di:waypoint x="1285" y="920" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Resume_Waitlisted_di" bpmnElement="Flow_Resume_Waitlisted">
+        <di:waypoint x="1090" y="1880" />
+        <di:waypoint x="1245" y="1880" />
+        <di:waypoint x="1245" y="1040" />
+        <di:waypoint x="1285" y="1040" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Resume_Recommended_di" bpmnElement="Flow_Resume_Recommended">
+        <di:waypoint x="1090" y="1880" />
+        <di:waypoint x="1245" y="1880" />
+        <di:waypoint x="1245" y="1280" />
+        <di:waypoint x="1605" y="1280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Resume_Invalid_di" bpmnElement="Flow_Resume_Invalid">
+        <di:waypoint x="1065" y="1905" />
+        <di:waypoint x="1065" y="1925" />
+        <di:waypoint x="1890" y="1925" />
+        <di:waypoint x="1890" y="1570" />
+        <di:waypoint x="835" y="1570" />
+        <di:waypoint x="835" y="1980" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ResolveResumeStage_Retry_di" bpmnElement="Flow_ResolveResumeStage_Retry">
+        <di:waypoint x="920" y="2020" />
+        <di:waypoint x="1245" y="2020" />
+        <di:waypoint x="1245" y="1880" />
+        <di:waypoint x="1090" y="1880" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_NotifyRejected_End_di" bpmnElement="Flow_NotifyRejected_End">
+        <di:waypoint x="920" y="1520" />
+        <di:waypoint x="970" y="1520" />
+        <di:waypoint x="970" y="1508" />
+        <di:waypoint x="1040" y="1508" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_DecisionException_End_di" bpmnElement="Flow_DecisionException_End">
+        <di:waypoint x="920" y="1640" />
+        <di:waypoint x="970" y="1640" />
+        <di:waypoint x="970" y="1628" />
+        <di:waypoint x="1040" y="1628" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

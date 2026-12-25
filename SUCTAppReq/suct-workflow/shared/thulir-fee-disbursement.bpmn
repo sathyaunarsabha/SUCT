@@ -1,0 +1,708 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  id="Definitions_thulir_fee_disbursement"
+                  targetNamespace="http://suct.local/bpmn/thulir">
+
+  <bpmn:process id="Process_ThulirFeeDisbursement" name="Thulir Semester Fee Disbursement, Receipt Gate &amp; Termination Review" isExecutable="true">
+    <bpmn:documentation>
+      Semester-wise fee disbursement from Trust pooled funds (strict donor-beneficiary separation per REQ-THULIR-19).
+      Enforces Semester N-1 paid receipt and promotion proof gate, 3-party governance (Verifier != Finance Admin Maker != Trustee Checker with Step-Up MFA),
+      STUDENT or COLLEGE payee payout, Trust budget forecast recalculation, post-payout receipt tracking, and overdue OnHold with human Coordinator Termination Review (never auto-Discontinued).
+    </bpmn:documentation>
+
+    <bpmn:laneSet id="LaneSet_FeeDisbursement">
+      <bpmn:lane id="Lane_Student" name="Thulir Student">
+        <bpmn:flowNodeRef>StartEvent_SemesterFeeRequested</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>UserTask_UploadSemesterDocs</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>UserTask_UploadPaidReceipt</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Boundary_ReceiptSLAReminder</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Boundary_ReceiptOverdueHold</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Coordinator" name="Thulir Coordinator">
+        <bpmn:flowNodeRef>ServiceTask_NotifyCoordinatorVerify</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>UserTask_VerifySemesterGate</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_VerifyGate</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ServiceTask_NotifyMissingProof</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ServiceTask_SendOverdueReminder</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_OverdueReminderSent</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ServiceTask_PausePayoutsOnHold</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>UserTask_TerminationReview</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_TerminationReview</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ServiceTask_VerifyPaidReceipt</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_SemesterCompleted</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ServiceTask_DecisionException</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_DecisionException</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Lead" name="Thulir Lead">
+        <bpmn:flowNodeRef>UserTask_EscalateDiscontinueMaker</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_EscalateDiscontinue</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_FinanceAdmin" name="Finance Admin (Maker)">
+        <bpmn:flowNodeRef>ServiceTask_NotifyFinanceMaker</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>UserTask_InitiatePayoutMaker</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_FinanceMaker</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ServiceTask_DisburseAndForecast</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ServiceTask_NotifyPayoutRejected</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_PayoutRejected</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Trustee" name="Trustee (Checker)">
+        <bpmn:flowNodeRef>UserTask_ApprovePayoutChecker</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_PayoutChecker</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>UserTask_DiscontinueChecker</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_DiscontinueChecker</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ServiceTask_FinalizeDiscontinued</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_Discontinued</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+
+    <!-- Data Objects -->
+    <bpmn:dataObjectReference id="DOR_verifyOutcome" dataObjectRef="verifyOutcome" />
+    <bpmn:dataObject id="verifyOutcome" />
+    <bpmn:dataObjectReference id="DOR_financeMakerOutcome" dataObjectRef="financeMakerOutcome" />
+    <bpmn:dataObject id="financeMakerOutcome" />
+    <bpmn:dataObjectReference id="DOR_payeeType" dataObjectRef="payeeType" />
+    <bpmn:dataObject id="payeeType" />
+    <bpmn:dataObjectReference id="DOR_payoutCheckerOutcome" dataObjectRef="payoutCheckerOutcome" />
+    <bpmn:dataObject id="payoutCheckerOutcome" />
+    <bpmn:dataObjectReference id="DOR_termReviewOutcome" dataObjectRef="termReviewOutcome" />
+    <bpmn:dataObject id="termReviewOutcome" />
+    <bpmn:dataObjectReference id="DOR_escalateOutcome" dataObjectRef="escalateOutcome" />
+    <bpmn:dataObject id="escalateOutcome" />
+    <bpmn:dataObjectReference id="DOR_discontinueOutcome" dataObjectRef="discontinueOutcome" />
+    <bpmn:dataObject id="discontinueOutcome" />
+    <bpmn:dataObjectReference id="DOR_decisionReason" dataObjectRef="decisionReason" />
+    <bpmn:dataObject id="decisionReason" />
+
+    <!-- Start & Upload Demand -->
+    <bpmn:startEvent id="StartEvent_SemesterFeeRequested" name="Semester N fee cycle started (status=Studying)">
+      <bpmn:outgoing>Flow_Start_UploadDocs</bpmn:outgoing>
+    </bpmn:startEvent>
+
+    <bpmn:userTask id="UserTask_UploadSemesterDocs" name="Upload Semester N fee demand &amp; prior pass/receipt proof (or proxy)">
+      <bpmn:documentation>Role: THULIR_STUDENT (portal.suct.in) or THULIR_COORDINATOR proxy. Uploads configurable fee items (Tuition, Hostel, Mess, Exam, Books, etc.) and prior semester promotion proof.</bpmn:documentation>
+      <bpmn:incoming>Flow_Start_UploadDocs</bpmn:incoming>
+      <bpmn:incoming>Flow_MissingProof_Retry</bpmn:incoming>
+      <bpmn:outgoing>Flow_UploadDocs_Notify</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:serviceTask id="ServiceTask_NotifyCoordinatorVerify" name="Alert Coordinator/Lead to verify Semester N docs" implementation="${environment.services.notifySemesterDocsSubmitted}">
+      <bpmn:incoming>Flow_UploadDocs_Notify</bpmn:incoming>
+      <bpmn:outgoing>Flow_Notify_Verify</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <!-- Verifier Gate -->
+    <bpmn:userTask id="UserTask_VerifySemesterGate" name="Verify Semester N demand, prior receipt &amp; pass proof (Verifier)">
+      <bpmn:documentation>Role: THULIR_COORDINATOR / THULIR_LEAD (Verifier). Enforces entered_by != verified_by if Coordinator proxy entered. Checks unique receipt_ref and promotion proof before unlocking payout.</bpmn:documentation>
+      <bpmn:incoming>Flow_Notify_Verify</bpmn:incoming>
+      <bpmn:outgoing>Flow_Verify_Gateway</bpmn:outgoing>
+      <bpmn:ioSpecification id="IO_VerifyGate">
+        <bpmn:dataOutput id="DO_verifyOutcome" name="verifyOutcome" />
+        <bpmn:dataOutput id="DO_verifyReason" name="decisionReason" />
+      </bpmn:ioSpecification>
+      <bpmn:dataOutputAssociation id="Assoc_verifyOutcome" sourceRef="DO_verifyOutcome" targetRef="DOR_verifyOutcome" />
+      <bpmn:dataOutputAssociation id="Assoc_verifyReason" sourceRef="DO_verifyReason" targetRef="DOR_decisionReason" />
+    </bpmn:userTask>
+
+    <bpmn:exclusiveGateway id="Gateway_VerifyGate" name="Semester gate verified?" default="Flow_Verify_Invalid">
+      <bpmn:incoming>Flow_Verify_Gateway</bpmn:incoming>
+      <bpmn:outgoing>Flow_Verify_Approved</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Verify_MissingProof</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Verify_Reject</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Verify_Invalid</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:serviceTask id="ServiceTask_NotifyMissingProof" name="Notify student: missing receipt or promotion proof" implementation="${environment.services.notifyMissingSemesterProof}">
+      <bpmn:incoming>Flow_Verify_MissingProof</bpmn:incoming>
+      <bpmn:outgoing>Flow_MissingProof_Retry</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <!-- Finance Admin Maker -->
+    <bpmn:serviceTask id="ServiceTask_NotifyFinanceMaker" name="Notify Finance Admin: payout unlocked (Maker)" implementation="${environment.services.notifyPayoutReadyForMaker}">
+      <bpmn:incoming>Flow_Verify_Approved</bpmn:incoming>
+      <bpmn:outgoing>Flow_Notify_FinanceMaker</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:userTask id="UserTask_InitiatePayoutMaker" name="Initiate payout from Trust pooled funds (Maker)">
+      <bpmn:documentation>Role: FINANCE_ADMIN (Maker). Enforces maker_id != verified_by. Selects payee_type (STUDENT or COLLEGE) with verified AES-256-GCM bank details. Strictly pooled funds (no donor-to-student link).</bpmn:documentation>
+      <bpmn:incoming>Flow_Notify_FinanceMaker</bpmn:incoming>
+      <bpmn:incoming>Flow_Checker_Return</bpmn:incoming>
+      <bpmn:outgoing>Flow_FinanceMaker_Gateway</bpmn:outgoing>
+      <bpmn:ioSpecification id="IO_FinanceMaker">
+        <bpmn:dataOutput id="DO_financeMakerOutcome" name="financeMakerOutcome" />
+        <bpmn:dataOutput id="DO_payeeType" name="payeeType" />
+        <bpmn:dataOutput id="DO_makerReason" name="decisionReason" />
+      </bpmn:ioSpecification>
+      <bpmn:dataOutputAssociation id="Assoc_financeMakerOutcome" sourceRef="DO_financeMakerOutcome" targetRef="DOR_financeMakerOutcome" />
+      <bpmn:dataOutputAssociation id="Assoc_payeeType" sourceRef="DO_payeeType" targetRef="DOR_payeeType" />
+      <bpmn:dataOutputAssociation id="Assoc_makerReason" sourceRef="DO_makerReason" targetRef="DOR_decisionReason" />
+    </bpmn:userTask>
+
+    <bpmn:exclusiveGateway id="Gateway_FinanceMaker" name="Finance maker decision" default="Flow_FinanceMaker_Invalid">
+      <bpmn:incoming>Flow_FinanceMaker_Gateway</bpmn:incoming>
+      <bpmn:outgoing>Flow_FinanceMaker_Submit</bpmn:outgoing>
+      <bpmn:outgoing>Flow_FinanceMaker_Reject</bpmn:outgoing>
+      <bpmn:outgoing>Flow_FinanceMaker_Invalid</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <!-- Trustee Checker (Step-Up MFA) -->
+    <bpmn:userTask id="UserTask_ApprovePayoutChecker" name="Approve payout release (Checker, Step-Up MFA)">
+      <bpmn:documentation>Role: HEAD_TRUSTEE / TRUSTEE (Checker). Enforces checker_id != maker_id, checker_id != verified_by, and fresh Step-Up MFA (auth_time &lt;= 300s).</bpmn:documentation>
+      <bpmn:incoming>Flow_FinanceMaker_Submit</bpmn:incoming>
+      <bpmn:outgoing>Flow_Checker_Gateway</bpmn:outgoing>
+      <bpmn:ioSpecification id="IO_PayoutChecker">
+        <bpmn:dataOutput id="DO_payoutCheckerOutcome" name="payoutCheckerOutcome" />
+        <bpmn:dataOutput id="DO_checkerReason" name="decisionReason" />
+      </bpmn:ioSpecification>
+      <bpmn:dataOutputAssociation id="Assoc_payoutCheckerOutcome" sourceRef="DO_payoutCheckerOutcome" targetRef="DOR_payoutCheckerOutcome" />
+      <bpmn:dataOutputAssociation id="Assoc_checkerReason" sourceRef="DO_checkerReason" targetRef="DOR_decisionReason" />
+    </bpmn:userTask>
+
+    <bpmn:exclusiveGateway id="Gateway_PayoutChecker" name="Trustee payout decision" default="Flow_Checker_Invalid">
+      <bpmn:incoming>Flow_Checker_Gateway</bpmn:incoming>
+      <bpmn:outgoing>Flow_Checker_Approve</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Checker_Return</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Checker_Reject</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Checker_Invalid</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:serviceTask id="ServiceTask_DisburseAndForecast" name="Record payout, update forecast &amp; send fee_disbursed_notice" implementation="${environment.services.disburseFeeAndNotify}">
+      <bpmn:incoming>Flow_Checker_Approve</bpmn:incoming>
+      <bpmn:outgoing>Flow_Disburse_WaitReceipt</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="ServiceTask_NotifyPayoutRejected" name="Notify payout rejected &amp; audit" implementation="${environment.services.notifyPayoutRejected}">
+      <bpmn:incoming>Flow_Verify_Reject</bpmn:incoming>
+      <bpmn:incoming>Flow_FinanceMaker_Reject</bpmn:incoming>
+      <bpmn:incoming>Flow_Checker_Reject</bpmn:incoming>
+      <bpmn:outgoing>Flow_PayoutRejected_End</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:endEvent id="EndEvent_PayoutRejected" name="Payout rejected">
+      <bpmn:incoming>Flow_PayoutRejected_End</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <!-- Post-Payout Paid Receipt Gate & Overdue Termination Review -->
+    <bpmn:userTask id="UserTask_UploadPaidReceipt" name="Upload Semester N paid receipt (unique receipt_ref)">
+      <bpmn:documentation>Role: THULIR_STUDENT (portal.suct.in) or THULIR_COORDINATOR proxy. Uploads college paid receipt to close Semester N and unlock Semester N+1.</bpmn:documentation>
+      <bpmn:incoming>Flow_Disburse_WaitReceipt</bpmn:incoming>
+      <bpmn:incoming>Flow_TermReview_Cancel</bpmn:incoming>
+      <bpmn:incoming>Flow_Escalate_Cancel</bpmn:incoming>
+      <bpmn:incoming>Flow_DiscontinueChecker_Reject</bpmn:incoming>
+      <bpmn:outgoing>Flow_Receipt_Verify</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:boundaryEvent id="Boundary_ReceiptSLAReminder" name="Receipt reminder SLA due" attachedToRef="UserTask_UploadPaidReceipt" cancelActivity="false">
+      <bpmn:outgoing>Flow_ReceiptSLA_Remind</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="TimerDef_ReceiptSLA">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">${environment.variables.receiptReminderWindow}</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+
+    <bpmn:boundaryEvent id="Boundary_ReceiptOverdueHold" name="Max reminders exceeded — overdue hold" attachedToRef="UserTask_UploadPaidReceipt" cancelActivity="true">
+      <bpmn:outgoing>Flow_ReceiptOverdue_Hold</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="TimerDef_ReceiptOverdue">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">${environment.variables.receiptOverdueHoldWindow}</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+
+    <bpmn:serviceTask id="ServiceTask_SendOverdueReminder" name="Send overdue_receipt_reminder to student" implementation="${environment.services.remindOverdueReceipt}">
+      <bpmn:incoming>Flow_ReceiptSLA_Remind</bpmn:incoming>
+      <bpmn:outgoing>Flow_OverdueRem_End</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:endEvent id="EndEvent_OverdueReminderSent" name="Overdue reminder sent">
+      <bpmn:incoming>Flow_OverdueRem_End</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:serviceTask id="ServiceTask_PausePayoutsOnHold" name="Set OnHold, pause payouts &amp; create Termination Review" implementation="${environment.services.pauseStudentPayoutsOnHold}">
+      <bpmn:incoming>Flow_ReceiptOverdue_Hold</bpmn:incoming>
+      <bpmn:outgoing>Flow_Pause_TermReview</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:userTask id="UserTask_TerminationReview" name="Coordinator Termination Review: cancel or escalate (no auto-stop)">
+      <bpmn:documentation>Role: THULIR_COORDINATOR. Evaluates overdue receipt OnHold case. Can cancel termination review to resume Studying, or escalate to THULIR_LEAD + Trustee Checker.</bpmn:documentation>
+      <bpmn:incoming>Flow_Pause_TermReview</bpmn:incoming>
+      <bpmn:outgoing>Flow_TermReview_Gateway</bpmn:outgoing>
+      <bpmn:ioSpecification id="IO_TermReview">
+        <bpmn:dataOutput id="DO_termReviewOutcome" name="termReviewOutcome" />
+        <bpmn:dataOutput id="DO_termReviewReason" name="decisionReason" />
+      </bpmn:ioSpecification>
+      <bpmn:dataOutputAssociation id="Assoc_termReviewOutcome" sourceRef="DO_termReviewOutcome" targetRef="DOR_termReviewOutcome" />
+      <bpmn:dataOutputAssociation id="Assoc_termReviewReason" sourceRef="DO_termReviewReason" targetRef="DOR_decisionReason" />
+    </bpmn:userTask>
+
+    <bpmn:exclusiveGateway id="Gateway_TerminationReview" name="Termination review outcome" default="Flow_TermReview_Invalid">
+      <bpmn:incoming>Flow_TermReview_Gateway</bpmn:incoming>
+      <bpmn:outgoing>Flow_TermReview_Cancel</bpmn:outgoing>
+      <bpmn:outgoing>Flow_TermReview_Escalate</bpmn:outgoing>
+      <bpmn:outgoing>Flow_TermReview_Invalid</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:userTask id="UserTask_EscalateDiscontinueMaker" name="Lead reviews escalation &amp; recommends Discontinued (Maker)">
+      <bpmn:documentation>Role: THULIR_LEAD (Maker). Reviews Coordinator escalation and recommends Discontinued to Trustee Checker, or cancels back to Studying.</bpmn:documentation>
+      <bpmn:incoming>Flow_TermReview_Escalate</bpmn:incoming>
+      <bpmn:outgoing>Flow_Escalate_Gateway</bpmn:outgoing>
+      <bpmn:ioSpecification id="IO_Escalate">
+        <bpmn:dataOutput id="DO_escalateOutcome" name="escalateOutcome" />
+      </bpmn:ioSpecification>
+      <bpmn:dataOutputAssociation id="Assoc_escalateOutcome" sourceRef="DO_escalateOutcome" targetRef="DOR_escalateOutcome" />
+    </bpmn:userTask>
+
+    <bpmn:exclusiveGateway id="Gateway_EscalateDiscontinue" name="Lead escalation decision" default="Flow_Escalate_Invalid">
+      <bpmn:incoming>Flow_Escalate_Gateway</bpmn:incoming>
+      <bpmn:outgoing>Flow_Escalate_Submit</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Escalate_Cancel</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Escalate_Invalid</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:userTask id="UserTask_DiscontinueChecker" name="Trustee approves Discontinued (Checker, Step-Up MFA)">
+      <bpmn:documentation>Role: HEAD_TRUSTEE / TRUSTEE (Checker). Enforces maker_id != checker_id and Step-Up MFA.</bpmn:documentation>
+      <bpmn:incoming>Flow_Escalate_Submit</bpmn:incoming>
+      <bpmn:outgoing>Flow_DiscontinueChecker_Gateway</bpmn:outgoing>
+      <bpmn:ioSpecification id="IO_DiscontinueChecker">
+        <bpmn:dataOutput id="DO_discontinueOutcome" name="discontinueOutcome" />
+      </bpmn:ioSpecification>
+      <bpmn:dataOutputAssociation id="Assoc_discontinueOutcome" sourceRef="DO_discontinueOutcome" targetRef="DOR_discontinueOutcome" />
+    </bpmn:userTask>
+
+    <bpmn:exclusiveGateway id="Gateway_DiscontinueChecker" name="Trustee discontinue decision" default="Flow_DiscontinueChecker_Invalid">
+      <bpmn:incoming>Flow_DiscontinueChecker_Gateway</bpmn:incoming>
+      <bpmn:outgoing>Flow_DiscontinueChecker_Approve</bpmn:outgoing>
+      <bpmn:outgoing>Flow_DiscontinueChecker_Reject</bpmn:outgoing>
+      <bpmn:outgoing>Flow_DiscontinueChecker_Invalid</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:serviceTask id="ServiceTask_FinalizeDiscontinued" name="Finalize Discontinued, stop payouts &amp; notify student" implementation="${environment.services.finalizeThulirDiscontinued}">
+      <bpmn:incoming>Flow_DiscontinueChecker_Approve</bpmn:incoming>
+      <bpmn:outgoing>Flow_FinalizeDiscontinued_End</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:endEvent id="EndEvent_Discontinued" name="Discontinued">
+      <bpmn:incoming>Flow_FinalizeDiscontinued_End</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:serviceTask id="ServiceTask_VerifyPaidReceipt" name="Record verified receipt &amp; unlock Semester N+1" implementation="${environment.services.verifySemesterPaidReceipt}">
+      <bpmn:incoming>Flow_Receipt_Verify</bpmn:incoming>
+      <bpmn:outgoing>Flow_VerifyReceipt_End</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:endEvent id="EndEvent_SemesterCompleted" name="Semester N closed (N+1 unlocked)">
+      <bpmn:incoming>Flow_VerifyReceipt_End</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:serviceTask id="ServiceTask_DecisionException" name="Flag invalid decision (exception)" implementation="${environment.services.flagThulirDecisionException}">
+      <bpmn:incoming>Flow_Verify_Invalid</bpmn:incoming>
+      <bpmn:incoming>Flow_FinanceMaker_Invalid</bpmn:incoming>
+      <bpmn:incoming>Flow_Checker_Invalid</bpmn:incoming>
+      <bpmn:incoming>Flow_TermReview_Invalid</bpmn:incoming>
+      <bpmn:incoming>Flow_Escalate_Invalid</bpmn:incoming>
+      <bpmn:incoming>Flow_DiscontinueChecker_Invalid</bpmn:incoming>
+      <bpmn:outgoing>Flow_DecisionException_End</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:endEvent id="EndEvent_DecisionException" name="Invalid decision — manual intervention">
+      <bpmn:incoming>Flow_DecisionException_End</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <!-- Sequence Flows -->
+    <bpmn:sequenceFlow id="Flow_Start_UploadDocs" sourceRef="StartEvent_SemesterFeeRequested" targetRef="UserTask_UploadSemesterDocs" />
+    <bpmn:sequenceFlow id="Flow_UploadDocs_Notify" sourceRef="UserTask_UploadSemesterDocs" targetRef="ServiceTask_NotifyCoordinatorVerify" />
+    <bpmn:sequenceFlow id="Flow_Notify_Verify" sourceRef="ServiceTask_NotifyCoordinatorVerify" targetRef="UserTask_VerifySemesterGate" />
+    <bpmn:sequenceFlow id="Flow_Verify_Gateway" sourceRef="UserTask_VerifySemesterGate" targetRef="Gateway_VerifyGate" />
+    <bpmn:sequenceFlow id="Flow_Verify_Approved" name="verified" sourceRef="Gateway_VerifyGate" targetRef="ServiceTask_NotifyFinanceMaker">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.verifyOutcome, 'verified')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Verify_MissingProof" name="missing proof" sourceRef="Gateway_VerifyGate" targetRef="ServiceTask_NotifyMissingProof">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.verifyOutcome, 'missing_proof')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Verify_Reject" name="reject" sourceRef="Gateway_VerifyGate" targetRef="ServiceTask_NotifyPayoutRejected">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.verifyOutcome, 'reject')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Verify_Invalid" sourceRef="Gateway_VerifyGate" targetRef="ServiceTask_DecisionException" />
+    <bpmn:sequenceFlow id="Flow_MissingProof_Retry" sourceRef="ServiceTask_NotifyMissingProof" targetRef="UserTask_UploadSemesterDocs" />
+
+    <bpmn:sequenceFlow id="Flow_Notify_FinanceMaker" sourceRef="ServiceTask_NotifyFinanceMaker" targetRef="UserTask_InitiatePayoutMaker" />
+    <bpmn:sequenceFlow id="Flow_FinanceMaker_Gateway" sourceRef="UserTask_InitiatePayoutMaker" targetRef="Gateway_FinanceMaker" />
+    <bpmn:sequenceFlow id="Flow_FinanceMaker_Submit" name="submit payout" sourceRef="Gateway_FinanceMaker" targetRef="UserTask_ApprovePayoutChecker">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.financeMakerOutcome, 'submit')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_FinanceMaker_Reject" name="reject" sourceRef="Gateway_FinanceMaker" targetRef="ServiceTask_NotifyPayoutRejected">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.financeMakerOutcome, 'reject')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_FinanceMaker_Invalid" sourceRef="Gateway_FinanceMaker" targetRef="ServiceTask_DecisionException" />
+
+    <bpmn:sequenceFlow id="Flow_Checker_Gateway" sourceRef="UserTask_ApprovePayoutChecker" targetRef="Gateway_PayoutChecker" />
+    <bpmn:sequenceFlow id="Flow_Checker_Approve" name="approve" sourceRef="Gateway_PayoutChecker" targetRef="ServiceTask_DisburseAndForecast">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.payoutCheckerOutcome, 'approve')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Checker_Return" name="return for revision" sourceRef="Gateway_PayoutChecker" targetRef="UserTask_InitiatePayoutMaker">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.payoutCheckerOutcome, 'return')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Checker_Reject" name="reject" sourceRef="Gateway_PayoutChecker" targetRef="ServiceTask_NotifyPayoutRejected">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.payoutCheckerOutcome, 'reject')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Checker_Invalid" sourceRef="Gateway_PayoutChecker" targetRef="ServiceTask_DecisionException" />
+    <bpmn:sequenceFlow id="Flow_PayoutRejected_End" sourceRef="ServiceTask_NotifyPayoutRejected" targetRef="EndEvent_PayoutRejected" />
+
+    <bpmn:sequenceFlow id="Flow_Disburse_WaitReceipt" sourceRef="ServiceTask_DisburseAndForecast" targetRef="UserTask_UploadPaidReceipt" />
+    <bpmn:sequenceFlow id="Flow_Receipt_Verify" sourceRef="UserTask_UploadPaidReceipt" targetRef="ServiceTask_VerifyPaidReceipt" />
+    <bpmn:sequenceFlow id="Flow_VerifyReceipt_End" sourceRef="ServiceTask_VerifyPaidReceipt" targetRef="EndEvent_SemesterCompleted" />
+    <bpmn:sequenceFlow id="Flow_ReceiptSLA_Remind" sourceRef="Boundary_ReceiptSLAReminder" targetRef="ServiceTask_SendOverdueReminder" />
+    <bpmn:sequenceFlow id="Flow_OverdueRem_End" sourceRef="ServiceTask_SendOverdueReminder" targetRef="EndEvent_OverdueReminderSent" />
+    <bpmn:sequenceFlow id="Flow_ReceiptOverdue_Hold" sourceRef="Boundary_ReceiptOverdueHold" targetRef="ServiceTask_PausePayoutsOnHold" />
+    <bpmn:sequenceFlow id="Flow_Pause_TermReview" sourceRef="ServiceTask_PausePayoutsOnHold" targetRef="UserTask_TerminationReview" />
+
+    <bpmn:sequenceFlow id="Flow_TermReview_Gateway" sourceRef="UserTask_TerminationReview" targetRef="Gateway_TerminationReview" />
+    <bpmn:sequenceFlow id="Flow_TermReview_Cancel" name="cancel &amp; resume Studying" sourceRef="Gateway_TerminationReview" targetRef="UserTask_UploadPaidReceipt">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.termReviewOutcome, 'cancel')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_TermReview_Escalate" name="escalate" sourceRef="Gateway_TerminationReview" targetRef="UserTask_EscalateDiscontinueMaker">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.termReviewOutcome, 'escalate')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_TermReview_Invalid" sourceRef="Gateway_TerminationReview" targetRef="ServiceTask_DecisionException" />
+
+    <bpmn:sequenceFlow id="Flow_Escalate_Gateway" sourceRef="UserTask_EscalateDiscontinueMaker" targetRef="Gateway_EscalateDiscontinue" />
+    <bpmn:sequenceFlow id="Flow_Escalate_Submit" name="recommend discontinue" sourceRef="Gateway_EscalateDiscontinue" targetRef="UserTask_DiscontinueChecker">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.escalateOutcome, 'submit')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Escalate_Cancel" name="cancel &amp; resume" sourceRef="Gateway_EscalateDiscontinue" targetRef="UserTask_UploadPaidReceipt">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.escalateOutcome, 'cancel')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Escalate_Invalid" sourceRef="Gateway_EscalateDiscontinue" targetRef="ServiceTask_DecisionException" />
+
+    <bpmn:sequenceFlow id="Flow_DiscontinueChecker_Gateway" sourceRef="UserTask_DiscontinueChecker" targetRef="Gateway_DiscontinueChecker" />
+    <bpmn:sequenceFlow id="Flow_DiscontinueChecker_Approve" name="approve" sourceRef="Gateway_DiscontinueChecker" targetRef="ServiceTask_FinalizeDiscontinued">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.discontinueOutcome, 'approve')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_DiscontinueChecker_Reject" name="reject &amp; resume" sourceRef="Gateway_DiscontinueChecker" targetRef="UserTask_UploadPaidReceipt">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.discontinueOutcome, 'reject')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_DiscontinueChecker_Invalid" sourceRef="Gateway_DiscontinueChecker" targetRef="ServiceTask_DecisionException" />
+    <bpmn:sequenceFlow id="Flow_FinalizeDiscontinued_End" sourceRef="ServiceTask_FinalizeDiscontinued" targetRef="EndEvent_Discontinued" />
+    <bpmn:sequenceFlow id="Flow_DecisionException_End" sourceRef="ServiceTask_DecisionException" targetRef="EndEvent_DecisionException" />
+  </bpmn:process>
+
+  <bpmndi:BPMNDiagram id="BPMNDiagram_Process_ThulirFeeDisbursement">
+    <bpmndi:BPMNPlane id="BPMNPlane_Process_ThulirFeeDisbursement" bpmnElement="Process_ThulirFeeDisbursement">
+      <bpmndi:BPMNShape id="Lane_Student_di" bpmnElement="Lane_Student" isHorizontal="false">
+        <dc:Bounds x="80" y="60" width="290" height="1520" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Coordinator_di" bpmnElement="Lane_Coordinator" isHorizontal="false">
+        <dc:Bounds x="390" y="60" width="440" height="1520" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Lead_di" bpmnElement="Lane_Lead" isHorizontal="false">
+        <dc:Bounds x="850" y="60" width="320" height="1520" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_FinanceAdmin_di" bpmnElement="Lane_FinanceAdmin" isHorizontal="false">
+        <dc:Bounds x="1190" y="60" width="360" height="1520" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Trustee_di" bpmnElement="Lane_Trustee" isHorizontal="false">
+        <dc:Bounds x="1570" y="60" width="360" height="1520" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="StartEvent_SemesterFeeRequested_di" bpmnElement="StartEvent_SemesterFeeRequested">
+        <dc:Bounds x="200" y="100" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="UserTask_UploadSemesterDocs_di" bpmnElement="UserTask_UploadSemesterDocs">
+        <dc:Bounds x="130" y="210" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="UserTask_UploadPaidReceipt_di" bpmnElement="UserTask_UploadPaidReceipt">
+        <dc:Bounds x="130" y="760" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Boundary_ReceiptSLAReminder_di" bpmnElement="Boundary_ReceiptSLAReminder">
+        <dc:Bounds x="165" y="822" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Boundary_ReceiptOverdueHold_di" bpmnElement="Boundary_ReceiptOverdueHold">
+        <dc:Bounds x="240" y="822" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ServiceTask_NotifyCoordinatorVerify_di" bpmnElement="ServiceTask_NotifyCoordinatorVerify">
+        <dc:Bounds x="420" y="210" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="UserTask_VerifySemesterGate_di" bpmnElement="UserTask_VerifySemesterGate">
+        <dc:Bounds x="420" y="340" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_VerifyGate_di" bpmnElement="Gateway_VerifyGate" isMarkerVisible="true">
+        <dc:Bounds x="630" y="355" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ServiceTask_NotifyMissingProof_di" bpmnElement="ServiceTask_NotifyMissingProof">
+        <dc:Bounds x="420" y="470" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ServiceTask_VerifyPaidReceipt_di" bpmnElement="ServiceTask_VerifyPaidReceipt">
+        <dc:Bounds x="420" y="760" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_SemesterCompleted_di" bpmnElement="EndEvent_SemesterCompleted">
+        <dc:Bounds x="640" y="782" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ServiceTask_SendOverdueReminder_di" bpmnElement="ServiceTask_SendOverdueReminder">
+        <dc:Bounds x="420" y="890" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_OverdueReminderSent_di" bpmnElement="EndEvent_OverdueReminderSent">
+        <dc:Bounds x="640" y="912" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ServiceTask_PausePayoutsOnHold_di" bpmnElement="ServiceTask_PausePayoutsOnHold">
+        <dc:Bounds x="420" y="1020" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="UserTask_TerminationReview_di" bpmnElement="UserTask_TerminationReview">
+        <dc:Bounds x="420" y="1150" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_TerminationReview_di" bpmnElement="Gateway_TerminationReview" isMarkerVisible="true">
+        <dc:Bounds x="630" y="1165" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ServiceTask_DecisionException_di" bpmnElement="ServiceTask_DecisionException">
+        <dc:Bounds x="420" y="1400" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_DecisionException_di" bpmnElement="EndEvent_DecisionException">
+        <dc:Bounds x="640" y="1422" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="UserTask_EscalateDiscontinueMaker_di" bpmnElement="UserTask_EscalateDiscontinueMaker">
+        <dc:Bounds x="880" y="1150" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_EscalateDiscontinue_di" bpmnElement="Gateway_EscalateDiscontinue" isMarkerVisible="true">
+        <dc:Bounds x="1080" y="1165" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ServiceTask_NotifyFinanceMaker_di" bpmnElement="ServiceTask_NotifyFinanceMaker">
+        <dc:Bounds x="1220" y="340" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="UserTask_InitiatePayoutMaker_di" bpmnElement="UserTask_InitiatePayoutMaker">
+        <dc:Bounds x="1220" y="470" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_FinanceMaker_di" bpmnElement="Gateway_FinanceMaker" isMarkerVisible="true">
+        <dc:Bounds x="1430" y="485" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ServiceTask_DisburseAndForecast_di" bpmnElement="ServiceTask_DisburseAndForecast">
+        <dc:Bounds x="1220" y="760" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ServiceTask_NotifyPayoutRejected_di" bpmnElement="ServiceTask_NotifyPayoutRejected">
+        <dc:Bounds x="1220" y="610" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_PayoutRejected_di" bpmnElement="EndEvent_PayoutRejected">
+        <dc:Bounds x="1440" y="632" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="UserTask_ApprovePayoutChecker_di" bpmnElement="UserTask_ApprovePayoutChecker">
+        <dc:Bounds x="1600" y="470" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_PayoutChecker_di" bpmnElement="Gateway_PayoutChecker" isMarkerVisible="true">
+        <dc:Bounds x="1810" y="485" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="UserTask_DiscontinueChecker_di" bpmnElement="UserTask_DiscontinueChecker">
+        <dc:Bounds x="1600" y="1150" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_DiscontinueChecker_di" bpmnElement="Gateway_DiscontinueChecker" isMarkerVisible="true">
+        <dc:Bounds x="1810" y="1165" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ServiceTask_FinalizeDiscontinued_di" bpmnElement="ServiceTask_FinalizeDiscontinued">
+        <dc:Bounds x="1600" y="1290" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_Discontinued_di" bpmnElement="EndEvent_Discontinued">
+        <dc:Bounds x="1820" y="1312" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_Start_UploadDocs_di" bpmnElement="Flow_Start_UploadDocs">
+        <di:waypoint x="218" y="136" />
+        <di:waypoint x="215" y="210" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_UploadDocs_Notify_di" bpmnElement="Flow_UploadDocs_Notify">
+        <di:waypoint x="300" y="250" />
+        <di:waypoint x="420" y="250" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Notify_Verify_di" bpmnElement="Flow_Notify_Verify">
+        <di:waypoint x="505" y="290" />
+        <di:waypoint x="505" y="340" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Verify_Gateway_di" bpmnElement="Flow_Verify_Gateway">
+        <di:waypoint x="590" y="380" />
+        <di:waypoint x="630" y="380" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Verify_Approved_di" bpmnElement="Flow_Verify_Approved">
+        <di:waypoint x="680" y="380" />
+        <di:waypoint x="1220" y="380" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Verify_MissingProof_di" bpmnElement="Flow_Verify_MissingProof">
+        <di:waypoint x="655" y="405" />
+        <di:waypoint x="655" y="437" />
+        <di:waypoint x="505" y="437" />
+        <di:waypoint x="505" y="470" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Verify_Reject_di" bpmnElement="Flow_Verify_Reject">
+        <di:waypoint x="655" y="405" />
+        <di:waypoint x="655" y="507" />
+        <di:waypoint x="1305" y="507" />
+        <di:waypoint x="1305" y="610" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Verify_Invalid_di" bpmnElement="Flow_Verify_Invalid">
+        <di:waypoint x="655" y="405" />
+        <di:waypoint x="655" y="902" />
+        <di:waypoint x="505" y="902" />
+        <di:waypoint x="505" y="1400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_MissingProof_Retry_di" bpmnElement="Flow_MissingProof_Retry">
+        <di:waypoint x="505" y="470" />
+        <di:waypoint x="505" y="450" />
+        <di:waypoint x="105" y="450" />
+        <di:waypoint x="105" y="250" />
+        <di:waypoint x="130" y="250" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Notify_FinanceMaker_di" bpmnElement="Flow_Notify_FinanceMaker">
+        <di:waypoint x="1305" y="420" />
+        <di:waypoint x="1305" y="470" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_FinanceMaker_Gateway_di" bpmnElement="Flow_FinanceMaker_Gateway">
+        <di:waypoint x="1390" y="510" />
+        <di:waypoint x="1430" y="510" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_FinanceMaker_Submit_di" bpmnElement="Flow_FinanceMaker_Submit">
+        <di:waypoint x="1480" y="510" />
+        <di:waypoint x="1600" y="510" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_FinanceMaker_Reject_di" bpmnElement="Flow_FinanceMaker_Reject">
+        <di:waypoint x="1455" y="535" />
+        <di:waypoint x="1455" y="572" />
+        <di:waypoint x="1305" y="572" />
+        <di:waypoint x="1305" y="610" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_FinanceMaker_Invalid_di" bpmnElement="Flow_FinanceMaker_Invalid">
+        <di:waypoint x="1455" y="535" />
+        <di:waypoint x="1455" y="967" />
+        <di:waypoint x="505" y="967" />
+        <di:waypoint x="505" y="1400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Checker_Gateway_di" bpmnElement="Flow_Checker_Gateway">
+        <di:waypoint x="1770" y="510" />
+        <di:waypoint x="1810" y="510" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Checker_Approve_di" bpmnElement="Flow_Checker_Approve">
+        <di:waypoint x="1835" y="535" />
+        <di:waypoint x="1835" y="647" />
+        <di:waypoint x="1305" y="647" />
+        <di:waypoint x="1305" y="760" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Checker_Return_di" bpmnElement="Flow_Checker_Return">
+        <di:waypoint x="1810" y="510" />
+        <di:waypoint x="1390" y="510" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Checker_Reject_di" bpmnElement="Flow_Checker_Reject">
+        <di:waypoint x="1835" y="535" />
+        <di:waypoint x="1835" y="572" />
+        <di:waypoint x="1305" y="572" />
+        <di:waypoint x="1305" y="610" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Checker_Invalid_di" bpmnElement="Flow_Checker_Invalid">
+        <di:waypoint x="1835" y="535" />
+        <di:waypoint x="1835" y="967" />
+        <di:waypoint x="505" y="967" />
+        <di:waypoint x="505" y="1400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_PayoutRejected_End_di" bpmnElement="Flow_PayoutRejected_End">
+        <di:waypoint x="1390" y="650" />
+        <di:waypoint x="1440" y="650" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Disburse_WaitReceipt_di" bpmnElement="Flow_Disburse_WaitReceipt">
+        <di:waypoint x="1220" y="800" />
+        <di:waypoint x="300" y="800" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Receipt_Verify_di" bpmnElement="Flow_Receipt_Verify">
+        <di:waypoint x="300" y="800" />
+        <di:waypoint x="420" y="800" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_VerifyReceipt_End_di" bpmnElement="Flow_VerifyReceipt_End">
+        <di:waypoint x="590" y="800" />
+        <di:waypoint x="640" y="800" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ReceiptSLA_Remind_di" bpmnElement="Flow_ReceiptSLA_Remind">
+        <di:waypoint x="183" y="858" />
+        <di:waypoint x="183" y="874" />
+        <di:waypoint x="505" y="874" />
+        <di:waypoint x="505" y="890" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_OverdueRem_End_di" bpmnElement="Flow_OverdueRem_End">
+        <di:waypoint x="590" y="930" />
+        <di:waypoint x="640" y="930" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ReceiptOverdue_Hold_di" bpmnElement="Flow_ReceiptOverdue_Hold">
+        <di:waypoint x="258" y="858" />
+        <di:waypoint x="258" y="939" />
+        <di:waypoint x="505" y="939" />
+        <di:waypoint x="505" y="1020" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Pause_TermReview_di" bpmnElement="Flow_Pause_TermReview">
+        <di:waypoint x="505" y="1100" />
+        <di:waypoint x="505" y="1150" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_TermReview_Gateway_di" bpmnElement="Flow_TermReview_Gateway">
+        <di:waypoint x="590" y="1190" />
+        <di:waypoint x="630" y="1190" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_TermReview_Cancel_di" bpmnElement="Flow_TermReview_Cancel">
+        <di:waypoint x="655" y="1165" />
+        <di:waypoint x="655" y="1145" />
+        <di:waypoint x="105" y="1145" />
+        <di:waypoint x="105" y="800" />
+        <di:waypoint x="130" y="800" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_TermReview_Escalate_di" bpmnElement="Flow_TermReview_Escalate">
+        <di:waypoint x="680" y="1190" />
+        <di:waypoint x="880" y="1190" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_TermReview_Invalid_di" bpmnElement="Flow_TermReview_Invalid">
+        <di:waypoint x="655" y="1215" />
+        <di:waypoint x="655" y="1307" />
+        <di:waypoint x="505" y="1307" />
+        <di:waypoint x="505" y="1400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Escalate_Gateway_di" bpmnElement="Flow_Escalate_Gateway">
+        <di:waypoint x="1050" y="1190" />
+        <di:waypoint x="1080" y="1190" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Escalate_Submit_di" bpmnElement="Flow_Escalate_Submit">
+        <di:waypoint x="1130" y="1190" />
+        <di:waypoint x="1600" y="1190" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Escalate_Cancel_di" bpmnElement="Flow_Escalate_Cancel">
+        <di:waypoint x="1105" y="1165" />
+        <di:waypoint x="1105" y="1145" />
+        <di:waypoint x="105" y="1145" />
+        <di:waypoint x="105" y="800" />
+        <di:waypoint x="130" y="800" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Escalate_Invalid_di" bpmnElement="Flow_Escalate_Invalid">
+        <di:waypoint x="1105" y="1215" />
+        <di:waypoint x="1105" y="1307" />
+        <di:waypoint x="505" y="1307" />
+        <di:waypoint x="505" y="1400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_DiscontinueChecker_Gateway_di" bpmnElement="Flow_DiscontinueChecker_Gateway">
+        <di:waypoint x="1770" y="1190" />
+        <di:waypoint x="1810" y="1190" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_DiscontinueChecker_Approve_di" bpmnElement="Flow_DiscontinueChecker_Approve">
+        <di:waypoint x="1835" y="1215" />
+        <di:waypoint x="1835" y="1252" />
+        <di:waypoint x="1685" y="1252" />
+        <di:waypoint x="1685" y="1290" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_DiscontinueChecker_Reject_di" bpmnElement="Flow_DiscontinueChecker_Reject">
+        <di:waypoint x="1835" y="1165" />
+        <di:waypoint x="1835" y="1145" />
+        <di:waypoint x="105" y="1145" />
+        <di:waypoint x="105" y="800" />
+        <di:waypoint x="130" y="800" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_DiscontinueChecker_Invalid_di" bpmnElement="Flow_DiscontinueChecker_Invalid">
+        <di:waypoint x="1835" y="1215" />
+        <di:waypoint x="1835" y="1307" />
+        <di:waypoint x="505" y="1307" />
+        <di:waypoint x="505" y="1400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_FinalizeDiscontinued_End_di" bpmnElement="Flow_FinalizeDiscontinued_End">
+        <di:waypoint x="1770" y="1330" />
+        <di:waypoint x="1820" y="1330" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_DecisionException_End_di" bpmnElement="Flow_DecisionException_End">
+        <di:waypoint x="590" y="1440" />
+        <di:waypoint x="640" y="1440" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

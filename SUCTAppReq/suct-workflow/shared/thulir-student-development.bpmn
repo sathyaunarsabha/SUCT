@@ -1,0 +1,344 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  id="Definitions_thulir_student_development"
+                  targetNamespace="http://suct.local/bpmn/thulir">
+
+  <bpmn:process id="Process_ThulirStudentDevelopment" name="Thulir Student Development &amp; Mentorship Participation" isExecutable="true">
+    <bpmn:documentation>
+      Trust-managed student development opportunities (personality development, communication, academic mentoring,
+      technical/employability skills, career guidance, internships, placement, alumni mentorship) per REQ-THULIR-20.
+      Supports configurable optional vs. required participation rules per cohort/student and records outcomes
+      into the permanent longitudinal student history to inform periodic Trust reviews (never auto-terminates).
+    </bpmn:documentation>
+
+    <bpmn:laneSet id="LaneSet_StudentDev">
+      <bpmn:lane id="Lane_Lead" name="Thulir Lead">
+        <bpmn:flowNodeRef>StartEvent_DevActivityPlanned</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>UserTask_ConfigureDevActivity</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>UserTask_ReviewNonParticipation</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_NonParticipationDecision</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Coordinator" name="Thulir Coordinator">
+        <bpmn:flowNodeRef>ServiceTask_SendDevInvitations</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>UserTask_RecordAttendanceOutcome</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_ParticipationResult</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ServiceTask_LogLongitudinalOutcome</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_DevCompleted</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ServiceTask_FlagForPeriodicReview</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_FlaggedForReview</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ServiceTask_SendDevReminder</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_DevReminderSent</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ServiceTask_DecisionException</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_DecisionException</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Student" name="Thulir Student">
+        <bpmn:flowNodeRef>UserTask_StudentParticipate</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Boundary_DevSessionReminder</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+
+    <!-- Data Objects -->
+    <bpmn:dataObjectReference id="DOR_participationPolicy" dataObjectRef="participationPolicy" />
+    <bpmn:dataObject id="participationPolicy" />
+    <bpmn:dataObjectReference id="DOR_attendanceOutcome" dataObjectRef="attendanceOutcome" />
+    <bpmn:dataObject id="attendanceOutcome" />
+    <bpmn:dataObjectReference id="DOR_nonPartDecision" dataObjectRef="nonPartDecision" />
+    <bpmn:dataObject id="nonPartDecision" />
+    <bpmn:dataObjectReference id="DOR_decisionReason" dataObjectRef="decisionReason" />
+    <bpmn:dataObject id="decisionReason" />
+
+    <bpmn:startEvent id="StartEvent_DevActivityPlanned" name="Development activity / mentorship cycle initiated">
+      <bpmn:outgoing>Flow_Start_Config</bpmn:outgoing>
+    </bpmn:startEvent>
+
+    <bpmn:userTask id="UserTask_ConfigureDevActivity" name="Configure activity, target cohort &amp; optional/required rule">
+      <bpmn:documentation>Role: THULIR_LEAD. Sets activity type (personality, skills, mentoring, internship, etc.), assigns alumni mentors (from REQ-RPT-02 if applicable), and defines optional vs. required policy.</bpmn:documentation>
+      <bpmn:incoming>Flow_Start_Config</bpmn:incoming>
+      <bpmn:outgoing>Flow_Config_Invite</bpmn:outgoing>
+      <bpmn:ioSpecification id="IO_ConfigDev">
+        <bpmn:dataOutput id="DO_participationPolicy" name="participationPolicy" />
+      </bpmn:ioSpecification>
+      <bpmn:dataOutputAssociation id="Assoc_participationPolicy" sourceRef="DO_participationPolicy" targetRef="DOR_participationPolicy" />
+    </bpmn:userTask>
+
+    <bpmn:serviceTask id="ServiceTask_SendDevInvitations" name="Notify assigned students &amp; alumni mentors" implementation="${environment.services.notifyDevActivityAssigned}">
+      <bpmn:incoming>Flow_Config_Invite</bpmn:incoming>
+      <bpmn:outgoing>Flow_Invite_Student</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:userTask id="UserTask_StudentParticipate" name="Student attends session / completes mentorship milestone">
+      <bpmn:documentation>Role: THULIR_STUDENT. Participates in scheduled development session or mentorship milestone (or declines if optional).</bpmn:documentation>
+      <bpmn:incoming>Flow_Invite_Student</bpmn:incoming>
+      <bpmn:outgoing>Flow_Student_Record</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:boundaryEvent id="Boundary_DevSessionReminder" name="Upcoming session reminder due" attachedToRef="UserTask_StudentParticipate" cancelActivity="false">
+      <bpmn:outgoing>Flow_DevTimer_Remind</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="TimerDef_DevSession">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">${environment.variables.devSessionReminderWindow}</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+
+    <bpmn:serviceTask id="ServiceTask_SendDevReminder" name="Send session reminder to student" implementation="${environment.services.remindDevSession}">
+      <bpmn:incoming>Flow_DevTimer_Remind</bpmn:incoming>
+      <bpmn:outgoing>Flow_DevRem_End</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:endEvent id="EndEvent_DevReminderSent" name="Session reminder sent">
+      <bpmn:incoming>Flow_DevRem_End</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:userTask id="UserTask_RecordAttendanceOutcome" name="Record attendance, participation &amp; outcomes">
+      <bpmn:documentation>Role: THULIR_COORDINATOR. Records attended, excused/optional_declined, or missed_required.</bpmn:documentation>
+      <bpmn:incoming>Flow_Student_Record</bpmn:incoming>
+      <bpmn:outgoing>Flow_Record_Gateway</bpmn:outgoing>
+      <bpmn:ioSpecification id="IO_RecordAttendance">
+        <bpmn:dataOutput id="DO_attendanceOutcome" name="attendanceOutcome" />
+        <bpmn:dataOutput id="DO_attendanceNotes" name="decisionReason" />
+      </bpmn:ioSpecification>
+      <bpmn:dataOutputAssociation id="Assoc_attendanceOutcome" sourceRef="DO_attendanceOutcome" targetRef="DOR_attendanceOutcome" />
+      <bpmn:dataOutputAssociation id="Assoc_attendanceNotes" sourceRef="DO_attendanceNotes" targetRef="DOR_decisionReason" />
+    </bpmn:userTask>
+
+    <bpmn:exclusiveGateway id="Gateway_ParticipationResult" name="Participation outcome" default="Flow_Part_Invalid">
+      <bpmn:incoming>Flow_Record_Gateway</bpmn:incoming>
+      <bpmn:outgoing>Flow_Part_AttendedOrOptional</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Part_MissedRequired</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Part_Invalid</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:userTask id="UserTask_ReviewNonParticipation" name="Lead reviews missed required activity (counselling / review note)">
+      <bpmn:documentation>Role: THULIR_LEAD. Trust decides whether to excuse/counsel or flag for the next periodic Trust review (never auto-pauses or auto-terminates).</bpmn:documentation>
+      <bpmn:incoming>Flow_Part_MissedRequired</bpmn:incoming>
+      <bpmn:outgoing>Flow_NonPart_Gateway</bpmn:outgoing>
+      <bpmn:ioSpecification id="IO_NonPart">
+        <bpmn:dataOutput id="DO_nonPartDecision" name="nonPartDecision" />
+        <bpmn:dataOutput id="DO_nonPartReason" name="decisionReason" />
+      </bpmn:ioSpecification>
+      <bpmn:dataOutputAssociation id="Assoc_nonPartDecision" sourceRef="DO_nonPartDecision" targetRef="DOR_nonPartDecision" />
+      <bpmn:dataOutputAssociation id="Assoc_nonPartReason" sourceRef="DO_nonPartReason" targetRef="DOR_decisionReason" />
+    </bpmn:userTask>
+
+    <bpmn:exclusiveGateway id="Gateway_NonParticipationDecision" name="Follow-up action" default="Flow_NonPart_Invalid">
+      <bpmn:incoming>Flow_NonPart_Gateway</bpmn:incoming>
+      <bpmn:outgoing>Flow_NonPart_CloseExcused</bpmn:outgoing>
+      <bpmn:outgoing>Flow_NonPart_FlagReview</bpmn:outgoing>
+      <bpmn:outgoing>Flow_NonPart_Invalid</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:serviceTask id="ServiceTask_LogLongitudinalOutcome" name="Save outcome to permanent longitudinal student history" implementation="${environment.services.saveDevLongitudinalRecord}">
+      <bpmn:incoming>Flow_Part_AttendedOrOptional</bpmn:incoming>
+      <bpmn:incoming>Flow_NonPart_CloseExcused</bpmn:incoming>
+      <bpmn:outgoing>Flow_LogOutcome_End</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:endEvent id="EndEvent_DevCompleted" name="Development outcome recorded">
+      <bpmn:incoming>Flow_LogOutcome_End</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:serviceTask id="ServiceTask_FlagForPeriodicReview" name="Save record &amp; attach note to next Periodic Trust Review" implementation="${environment.services.flagDevForPeriodicReview}">
+      <bpmn:incoming>Flow_NonPart_FlagReview</bpmn:incoming>
+      <bpmn:outgoing>Flow_FlagReview_End</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:endEvent id="EndEvent_FlaggedForReview" name="Flagged for Periodic Trust Review">
+      <bpmn:incoming>Flow_FlagReview_End</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:serviceTask id="ServiceTask_DecisionException" name="Flag invalid decision (exception)" implementation="${environment.services.flagThulirDecisionException}">
+      <bpmn:incoming>Flow_Part_Invalid</bpmn:incoming>
+      <bpmn:incoming>Flow_NonPart_Invalid</bpmn:incoming>
+      <bpmn:outgoing>Flow_DecisionException_End</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:endEvent id="EndEvent_DecisionException" name="Invalid decision — manual intervention">
+      <bpmn:incoming>Flow_DecisionException_End</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <!-- Sequence Flows -->
+    <bpmn:sequenceFlow id="Flow_Start_Config" sourceRef="StartEvent_DevActivityPlanned" targetRef="UserTask_ConfigureDevActivity" />
+    <bpmn:sequenceFlow id="Flow_Config_Invite" sourceRef="UserTask_ConfigureDevActivity" targetRef="ServiceTask_SendDevInvitations" />
+    <bpmn:sequenceFlow id="Flow_Invite_Student" sourceRef="ServiceTask_SendDevInvitations" targetRef="UserTask_StudentParticipate" />
+    <bpmn:sequenceFlow id="Flow_DevTimer_Remind" sourceRef="Boundary_DevSessionReminder" targetRef="ServiceTask_SendDevReminder" />
+    <bpmn:sequenceFlow id="Flow_DevRem_End" sourceRef="ServiceTask_SendDevReminder" targetRef="EndEvent_DevReminderSent" />
+    <bpmn:sequenceFlow id="Flow_Student_Record" sourceRef="UserTask_StudentParticipate" targetRef="UserTask_RecordAttendanceOutcome" />
+    <bpmn:sequenceFlow id="Flow_Record_Gateway" sourceRef="UserTask_RecordAttendanceOutcome" targetRef="Gateway_ParticipationResult" />
+
+    <bpmn:sequenceFlow id="Flow_Part_AttendedOrOptional" name="attended / optional" sourceRef="Gateway_ParticipationResult" targetRef="ServiceTask_LogLongitudinalOutcome">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.attendanceOutcome, 'attended_or_optional')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Part_MissedRequired" name="missed required" sourceRef="Gateway_ParticipationResult" targetRef="UserTask_ReviewNonParticipation">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.attendanceOutcome, 'missed_required')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Part_Invalid" sourceRef="Gateway_ParticipationResult" targetRef="ServiceTask_DecisionException" />
+
+    <bpmn:sequenceFlow id="Flow_NonPart_Gateway" sourceRef="UserTask_ReviewNonParticipation" targetRef="Gateway_NonParticipationDecision" />
+    <bpmn:sequenceFlow id="Flow_NonPart_CloseExcused" name="excused / counselled" sourceRef="Gateway_NonParticipationDecision" targetRef="ServiceTask_LogLongitudinalOutcome">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.nonPartDecision, 'excused')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_NonPart_FlagReview" name="flag for periodic review" sourceRef="Gateway_NonParticipationDecision" targetRef="ServiceTask_FlagForPeriodicReview">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.nonPartDecision, 'flag_review')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_NonPart_Invalid" sourceRef="Gateway_NonParticipationDecision" targetRef="ServiceTask_DecisionException" />
+
+    <bpmn:sequenceFlow id="Flow_LogOutcome_End" sourceRef="ServiceTask_LogLongitudinalOutcome" targetRef="EndEvent_DevCompleted" />
+    <bpmn:sequenceFlow id="Flow_FlagReview_End" sourceRef="ServiceTask_FlagForPeriodicReview" targetRef="EndEvent_FlaggedForReview" />
+    <bpmn:sequenceFlow id="Flow_DecisionException_End" sourceRef="ServiceTask_DecisionException" targetRef="EndEvent_DecisionException" />
+  </bpmn:process>
+
+  <bpmndi:BPMNDiagram id="BPMNDiagram_Process_ThulirStudentDevelopment">
+    <bpmndi:BPMNPlane id="BPMNPlane_Process_ThulirStudentDevelopment" bpmnElement="Process_ThulirStudentDevelopment">
+      <bpmndi:BPMNShape id="Lane_Lead_di" bpmnElement="Lane_Lead" isHorizontal="false">
+        <dc:Bounds x="80" y="60" width="340" height="1080" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Coordinator_di" bpmnElement="Lane_Coordinator" isHorizontal="false">
+        <dc:Bounds x="440" y="60" width="440" height="1080" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Student_di" bpmnElement="Lane_Student" isHorizontal="false">
+        <dc:Bounds x="900" y="60" width="300" height="1080" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="StartEvent_DevActivityPlanned_di" bpmnElement="StartEvent_DevActivityPlanned">
+        <dc:Bounds x="220" y="100" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="UserTask_ConfigureDevActivity_di" bpmnElement="UserTask_ConfigureDevActivity">
+        <dc:Bounds x="150" y="210" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="UserTask_ReviewNonParticipation_di" bpmnElement="UserTask_ReviewNonParticipation">
+        <dc:Bounds x="150" y="620" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_NonParticipationDecision_di" bpmnElement="Gateway_NonParticipationDecision" isMarkerVisible="true">
+        <dc:Bounds x="350" y="635" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ServiceTask_SendDevInvitations_di" bpmnElement="ServiceTask_SendDevInvitations">
+        <dc:Bounds x="470" y="210" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ServiceTask_SendDevReminder_di" bpmnElement="ServiceTask_SendDevReminder">
+        <dc:Bounds x="470" y="360" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_DevReminderSent_di" bpmnElement="EndEvent_DevReminderSent">
+        <dc:Bounds x="700" y="382" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="UserTask_RecordAttendanceOutcome_di" bpmnElement="UserTask_RecordAttendanceOutcome">
+        <dc:Bounds x="470" y="490" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_ParticipationResult_di" bpmnElement="Gateway_ParticipationResult" isMarkerVisible="true">
+        <dc:Bounds x="680" y="505" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ServiceTask_LogLongitudinalOutcome_di" bpmnElement="ServiceTask_LogLongitudinalOutcome">
+        <dc:Bounds x="470" y="740" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_DevCompleted_di" bpmnElement="EndEvent_DevCompleted">
+        <dc:Bounds x="700" y="762" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ServiceTask_FlagForPeriodicReview_di" bpmnElement="ServiceTask_FlagForPeriodicReview">
+        <dc:Bounds x="470" y="870" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_FlaggedForReview_di" bpmnElement="EndEvent_FlaggedForReview">
+        <dc:Bounds x="700" y="892" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ServiceTask_DecisionException_di" bpmnElement="ServiceTask_DecisionException">
+        <dc:Bounds x="470" y="1000" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_DecisionException_di" bpmnElement="EndEvent_DecisionException">
+        <dc:Bounds x="700" y="1022" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="UserTask_StudentParticipate_di" bpmnElement="UserTask_StudentParticipate">
+        <dc:Bounds x="950" y="360" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Boundary_DevSessionReminder_di" bpmnElement="Boundary_DevSessionReminder">
+        <dc:Bounds x="1017" y="422" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_Start_Config_di" bpmnElement="Flow_Start_Config">
+        <di:waypoint x="238" y="136" />
+        <di:waypoint x="235" y="210" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Config_Invite_di" bpmnElement="Flow_Config_Invite">
+        <di:waypoint x="320" y="250" />
+        <di:waypoint x="470" y="250" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Invite_Student_di" bpmnElement="Flow_Invite_Student">
+        <di:waypoint x="555" y="290" />
+        <di:waypoint x="555" y="325" />
+        <di:waypoint x="1035" y="325" />
+        <di:waypoint x="1035" y="360" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_DevTimer_Remind_di" bpmnElement="Flow_DevTimer_Remind">
+        <di:waypoint x="1035" y="422" />
+        <di:waypoint x="1035" y="402" />
+        <di:waypoint x="445" y="402" />
+        <di:waypoint x="445" y="400" />
+        <di:waypoint x="470" y="400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_DevRem_End_di" bpmnElement="Flow_DevRem_End">
+        <di:waypoint x="640" y="400" />
+        <di:waypoint x="700" y="400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Student_Record_di" bpmnElement="Flow_Student_Record">
+        <di:waypoint x="1035" y="440" />
+        <di:waypoint x="1035" y="465" />
+        <di:waypoint x="555" y="465" />
+        <di:waypoint x="555" y="490" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Record_Gateway_di" bpmnElement="Flow_Record_Gateway">
+        <di:waypoint x="640" y="530" />
+        <di:waypoint x="680" y="530" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Part_AttendedOrOptional_di" bpmnElement="Flow_Part_AttendedOrOptional">
+        <di:waypoint x="705" y="555" />
+        <di:waypoint x="705" y="647" />
+        <di:waypoint x="555" y="647" />
+        <di:waypoint x="555" y="740" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Part_MissedRequired_di" bpmnElement="Flow_Part_MissedRequired">
+        <di:waypoint x="705" y="555" />
+        <di:waypoint x="705" y="587" />
+        <di:waypoint x="235" y="587" />
+        <di:waypoint x="235" y="620" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Part_Invalid_di" bpmnElement="Flow_Part_Invalid">
+        <di:waypoint x="705" y="555" />
+        <di:waypoint x="705" y="777" />
+        <di:waypoint x="555" y="777" />
+        <di:waypoint x="555" y="1000" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_NonPart_Gateway_di" bpmnElement="Flow_NonPart_Gateway">
+        <di:waypoint x="320" y="660" />
+        <di:waypoint x="350" y="660" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_NonPart_CloseExcused_di" bpmnElement="Flow_NonPart_CloseExcused">
+        <di:waypoint x="375" y="685" />
+        <di:waypoint x="375" y="712" />
+        <di:waypoint x="555" y="712" />
+        <di:waypoint x="555" y="740" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_NonPart_FlagReview_di" bpmnElement="Flow_NonPart_FlagReview">
+        <di:waypoint x="375" y="685" />
+        <di:waypoint x="375" y="777" />
+        <di:waypoint x="555" y="777" />
+        <di:waypoint x="555" y="870" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_NonPart_Invalid_di" bpmnElement="Flow_NonPart_Invalid">
+        <di:waypoint x="375" y="685" />
+        <di:waypoint x="375" y="842" />
+        <di:waypoint x="555" y="842" />
+        <di:waypoint x="555" y="1000" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_LogOutcome_End_di" bpmnElement="Flow_LogOutcome_End">
+        <di:waypoint x="640" y="780" />
+        <di:waypoint x="700" y="780" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_FlagReview_End_di" bpmnElement="Flow_FlagReview_End">
+        <di:waypoint x="640" y="910" />
+        <di:waypoint x="700" y="910" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_DecisionException_End_di" bpmnElement="Flow_DecisionException_End">
+        <di:waypoint x="640" y="1040" />
+        <di:waypoint x="700" y="1040" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

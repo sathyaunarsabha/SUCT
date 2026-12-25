@@ -1,0 +1,872 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  id="Definitions_thulir_student_lifecycle"
+                  targetNamespace="http://suct.local/bpmn/thulir">
+
+  <bpmn:process id="Process_ThulirStudentLifecycle" name="Thulir Student Lifecycle, Periodic Review, Progression &amp; Alumni" isExecutable="true">
+    <bpmn:documentation>
+      Enrolled Thulir student 7-state lifecycle (Studying, StudyingSelfFunded, OnHold, Discontinued,
+      Completed, JobSearch, Working), configurable periodic Trust review, successive course progression
+      (e.g. B.E. to M.E. under same thulir_id), Maker-Checker Discontinued governance (no auto-termination),
+      and alumni employment/mentorship profile capture. Preserves permanent longitudinal history and MEMBER portal access.
+    </bpmn:documentation>
+
+    <bpmn:laneSet id="LaneSet_StudentLifecycle">
+      <bpmn:lane id="Lane_Student" name="Thulir Student / Alumni">
+        <bpmn:flowNodeRef>StartEvent_StudentEnrolled</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>UserTask_StudentOnboarding</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>UserTask_UpdateAlumniProfile</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Boundary_AlumniStaleTimer</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_AlumniStatus</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_WorkingAlumni</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Coordinator" name="Thulir Coordinator">
+        <bpmn:flowNodeRef>ServiceTask_SendWelcome</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ServiceTask_UpdateForecast</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>UserTask_StudyingActive</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Boundary_PeriodicReviewTimer</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_StudyingAction</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>UserTask_SelfFundedState</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_SelfFundedAction</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>UserTask_StudentOnHold</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_StudentHoldAction</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ServiceTask_NotifyAlumniPrompt</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ServiceTask_NotifyStatusChange</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ServiceTask_DecisionException</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_DecisionException</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ServiceTask_SendAlumniReminder</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_AlumniReminderSent</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ServiceTask_ArchiveLongitudinalHistory</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_Discontinued</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Lead" name="Thulir Lead">
+        <bpmn:flowNodeRef>UserTask_PeriodicTrustReview</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_PeriodicReviewDecision</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>UserTask_CourseProgressionReview</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_CourseProgressionLead</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>UserTask_DiscontinueMaker</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_DiscontinueMaker</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Trustee" name="Trustee">
+        <bpmn:flowNodeRef>UserTask_ProgressionChecker</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_ProgressionChecker</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>UserTask_DiscontinueChecker</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_DiscontinueChecker</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+
+    <!-- Data Objects -->
+    <bpmn:dataObjectReference id="DOR_studyingAction" dataObjectRef="studyingAction" />
+    <bpmn:dataObject id="studyingAction" />
+    <bpmn:dataObjectReference id="DOR_reviewOutcome" dataObjectRef="reviewOutcome" />
+    <bpmn:dataObject id="reviewOutcome" />
+    <bpmn:dataObjectReference id="DOR_selfFundedAction" dataObjectRef="selfFundedAction" />
+    <bpmn:dataObject id="selfFundedAction" />
+    <bpmn:dataObjectReference id="DOR_holdAction" dataObjectRef="holdAction" />
+    <bpmn:dataObject id="holdAction" />
+    <bpmn:dataObjectReference id="DOR_progressionLeadOutcome" dataObjectRef="progressionLeadOutcome" />
+    <bpmn:dataObject id="progressionLeadOutcome" />
+    <bpmn:dataObjectReference id="DOR_progressionCheckerOutcome" dataObjectRef="progressionCheckerOutcome" />
+    <bpmn:dataObject id="progressionCheckerOutcome" />
+    <bpmn:dataObjectReference id="DOR_discontinueMakerOutcome" dataObjectRef="discontinueMakerOutcome" />
+    <bpmn:dataObject id="discontinueMakerOutcome" />
+    <bpmn:dataObjectReference id="DOR_discontinueCheckerOutcome" dataObjectRef="discontinueCheckerOutcome" />
+    <bpmn:dataObject id="discontinueCheckerOutcome" />
+    <bpmn:dataObjectReference id="DOR_alumniOutcome" dataObjectRef="alumniOutcome" />
+    <bpmn:dataObject id="alumniOutcome" />
+    <bpmn:dataObjectReference id="DOR_decisionReason" dataObjectRef="decisionReason" />
+    <bpmn:dataObject id="decisionReason" />
+
+    <!-- Start & Onboarding -->
+    <bpmn:startEvent id="StartEvent_StudentEnrolled" name="Student Enrolled (thulir_id issued, status=Studying)">
+      <bpmn:outgoing>Flow_Start_Welcome</bpmn:outgoing>
+    </bpmn:startEvent>
+
+    <bpmn:serviceTask id="ServiceTask_SendWelcome" name="Send thulir_welcome &amp; portal.suct.in link" implementation="${environment.services.notifyThulirWelcome}">
+      <bpmn:incoming>Flow_Start_Welcome</bpmn:incoming>
+      <bpmn:outgoing>Flow_Welcome_Onboard</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:userTask id="UserTask_StudentOnboarding" name="Add college/course enrollment &amp; expected fees (or Coordinator proxy)">
+      <bpmn:documentation>Role: THULIR_STUDENT (portal.suct.in) or THULIR_COORDINATOR proxy. Creates thulir_academic_enrollments and expected semester fee items.</bpmn:documentation>
+      <bpmn:incoming>Flow_Welcome_Onboard</bpmn:incoming>
+      <bpmn:incoming>Flow_ProgChecker_Approve</bpmn:incoming>
+      <bpmn:outgoing>Flow_Onboard_Forecast</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:serviceTask id="ServiceTask_UpdateForecast" name="Recalculate Trust-wide Thulir fee forecast" implementation="${environment.services.recalculateThulirForecast}">
+      <bpmn:incoming>Flow_Onboard_Forecast</bpmn:incoming>
+      <bpmn:incoming>Flow_SelfFunded_Resume</bpmn:incoming>
+      <bpmn:incoming>Flow_Hold_Resume</bpmn:incoming>
+      <bpmn:incoming>Flow_Review_Continue</bpmn:incoming>
+      <bpmn:incoming>Flow_DiscontinueMaker_Cancel</bpmn:incoming>
+      <bpmn:incoming>Flow_DiscontinueChecker_Reject</bpmn:incoming>
+      <bpmn:outgoing>Flow_Forecast_Studying</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <!-- Active Studying State -->
+    <bpmn:userTask id="UserTask_StudyingActive" name="Active Studying: monitor progress &amp; status transitions">
+      <bpmn:documentation>Role: THULIR_COORDINATOR / THULIR_LEAD. Status: Studying. Eligible for SUCT fee payouts. Can transition to Studying (Self-Funded), OnHold, Completed, or initiate Discontinued review.</bpmn:documentation>
+      <bpmn:incoming>Flow_Forecast_Studying</bpmn:incoming>
+      <bpmn:outgoing>Flow_Studying_Gateway</bpmn:outgoing>
+      <bpmn:ioSpecification id="IO_Studying">
+        <bpmn:dataOutput id="DO_studyingAction" name="studyingAction" />
+        <bpmn:dataOutput id="DO_studyingReason" name="decisionReason" />
+      </bpmn:ioSpecification>
+      <bpmn:dataOutputAssociation id="Assoc_studyingAction" sourceRef="DO_studyingAction" targetRef="DOR_studyingAction" />
+      <bpmn:dataOutputAssociation id="Assoc_studyingReason" sourceRef="DO_studyingReason" targetRef="DOR_decisionReason" />
+    </bpmn:userTask>
+
+    <bpmn:boundaryEvent id="Boundary_PeriodicReviewTimer" name="Configurable Trust periodic review due" attachedToRef="UserTask_StudyingActive" cancelActivity="true">
+      <bpmn:outgoing>Flow_Timer_PeriodicReview</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="TimerDef_PeriodicReview">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">${environment.variables.reviewCadenceWindow}</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+
+    <bpmn:exclusiveGateway id="Gateway_StudyingAction" name="Studying transition" default="Flow_Studying_Invalid">
+      <bpmn:incoming>Flow_Studying_Gateway</bpmn:incoming>
+      <bpmn:outgoing>Flow_Studying_SelfFunded</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Studying_OnHold</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Studying_Completed</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Studying_Discontinue</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Studying_Invalid</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <!-- Configurable Periodic Trust Review (REQ-THULIR-18, REQ-THULIR-20) -->
+    <bpmn:userTask id="UserTask_PeriodicTrustReview" name="Periodic Trust review (academics, family &amp; development)">
+      <bpmn:documentation>Role: THULIR_LEAD. Evaluates academic progress, family circumstances, and cohort development participation policy. Trust decides to continue/revise, pause OnHold, switch to Self-Funded, or initiate Discontinued.</bpmn:documentation>
+      <bpmn:incoming>Flow_Timer_PeriodicReview</bpmn:incoming>
+      <bpmn:outgoing>Flow_Review_Gateway</bpmn:outgoing>
+      <bpmn:ioSpecification id="IO_PeriodicReview">
+        <bpmn:dataOutput id="DO_reviewOutcome" name="reviewOutcome" />
+        <bpmn:dataOutput id="DO_reviewReason" name="decisionReason" />
+      </bpmn:ioSpecification>
+      <bpmn:dataOutputAssociation id="Assoc_reviewOutcome" sourceRef="DO_reviewOutcome" targetRef="DOR_reviewOutcome" />
+      <bpmn:dataOutputAssociation id="Assoc_reviewReason" sourceRef="DO_reviewReason" targetRef="DOR_decisionReason" />
+    </bpmn:userTask>
+
+    <bpmn:exclusiveGateway id="Gateway_PeriodicReviewDecision" name="Periodic review decision" default="Flow_Review_Invalid">
+      <bpmn:incoming>Flow_Review_Gateway</bpmn:incoming>
+      <bpmn:outgoing>Flow_Review_Continue</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Review_SelfFunded</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Review_OnHold</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Review_Discontinue</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Review_Invalid</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <!-- Studying (Self-Funded) -->
+    <bpmn:userTask id="UserTask_SelfFundedState" name="Studying (Self-Funded) — no SUCT payouts">
+      <bpmn:documentation>Role: THULIR_COORDINATOR / THULIR_LEAD. Status: Studying (Self-Funded). Future payout forecast excluded. May resume Studying, complete course, or initiate Discontinued.</bpmn:documentation>
+      <bpmn:incoming>Flow_Studying_SelfFunded</bpmn:incoming>
+      <bpmn:incoming>Flow_Review_SelfFunded</bpmn:incoming>
+      <bpmn:outgoing>Flow_SelfFunded_Gateway</bpmn:outgoing>
+      <bpmn:ioSpecification id="IO_SelfFunded">
+        <bpmn:dataOutput id="DO_selfFundedAction" name="selfFundedAction" />
+      </bpmn:ioSpecification>
+      <bpmn:dataOutputAssociation id="Assoc_selfFundedAction" sourceRef="DO_selfFundedAction" targetRef="DOR_selfFundedAction" />
+    </bpmn:userTask>
+
+    <bpmn:exclusiveGateway id="Gateway_SelfFundedAction" name="Self-funded transition" default="Flow_SelfFunded_Invalid">
+      <bpmn:incoming>Flow_SelfFunded_Gateway</bpmn:incoming>
+      <bpmn:outgoing>Flow_SelfFunded_Resume</bpmn:outgoing>
+      <bpmn:outgoing>Flow_SelfFunded_Completed</bpmn:outgoing>
+      <bpmn:outgoing>Flow_SelfFunded_Discontinue</bpmn:outgoing>
+      <bpmn:outgoing>Flow_SelfFunded_Invalid</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <!-- Enrolled-Student OnHold (distinct from Application On Hold) -->
+    <bpmn:userTask id="UserTask_StudentOnHold" name="Enrolled Student OnHold — payouts paused">
+      <bpmn:documentation>Role: THULIR_COORDINATOR / THULIR_LEAD. Status: OnHold (enrolled-student pause, distinct from Application On Hold). Payouts blocked until resumed to Studying or escalated to Discontinued.</bpmn:documentation>
+      <bpmn:incoming>Flow_Studying_OnHold</bpmn:incoming>
+      <bpmn:incoming>Flow_Review_OnHold</bpmn:incoming>
+      <bpmn:outgoing>Flow_Hold_Gateway</bpmn:outgoing>
+      <bpmn:ioSpecification id="IO_StudentHold">
+        <bpmn:dataOutput id="DO_holdAction" name="holdAction" />
+      </bpmn:ioSpecification>
+      <bpmn:dataOutputAssociation id="Assoc_holdAction" sourceRef="DO_holdAction" targetRef="DOR_holdAction" />
+    </bpmn:userTask>
+
+    <bpmn:exclusiveGateway id="Gateway_StudentHoldAction" name="OnHold transition" default="Flow_Hold_Invalid">
+      <bpmn:incoming>Flow_Hold_Gateway</bpmn:incoming>
+      <bpmn:outgoing>Flow_Hold_Resume</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Hold_Discontinue</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Hold_Invalid</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <!-- Discontinued Maker-Checker (Never auto-discontinued) -->
+    <bpmn:userTask id="UserTask_DiscontinueMaker" name="Lead recommends Discontinued (maker)">
+      <bpmn:documentation>Role: THULIR_LEAD (maker). Reviews case and records rationale to discontinue scholarship or cancel back to Studying.</bpmn:documentation>
+      <bpmn:incoming>Flow_Studying_Discontinue</bpmn:incoming>
+      <bpmn:incoming>Flow_Review_Discontinue</bpmn:incoming>
+      <bpmn:incoming>Flow_SelfFunded_Discontinue</bpmn:incoming>
+      <bpmn:incoming>Flow_Hold_Discontinue</bpmn:incoming>
+      <bpmn:outgoing>Flow_DiscontinueMaker_Gateway</bpmn:outgoing>
+      <bpmn:ioSpecification id="IO_DiscontinueMaker">
+        <bpmn:dataOutput id="DO_discontinueMakerOutcome" name="discontinueMakerOutcome" />
+        <bpmn:dataOutput id="DO_discontinueReason" name="decisionReason" />
+      </bpmn:ioSpecification>
+      <bpmn:dataOutputAssociation id="Assoc_discontinueMakerOutcome" sourceRef="DO_discontinueMakerOutcome" targetRef="DOR_discontinueMakerOutcome" />
+      <bpmn:dataOutputAssociation id="Assoc_discontinueReason" sourceRef="DO_discontinueReason" targetRef="DOR_decisionReason" />
+    </bpmn:userTask>
+
+    <bpmn:exclusiveGateway id="Gateway_DiscontinueMaker" name="Lead discontinue decision" default="Flow_DiscontinueMaker_Invalid">
+      <bpmn:incoming>Flow_DiscontinueMaker_Gateway</bpmn:incoming>
+      <bpmn:outgoing>Flow_DiscontinueMaker_Submit</bpmn:outgoing>
+      <bpmn:outgoing>Flow_DiscontinueMaker_Cancel</bpmn:outgoing>
+      <bpmn:outgoing>Flow_DiscontinueMaker_Invalid</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:userTask id="UserTask_DiscontinueChecker" name="Trustee approves Discontinued (checker, Step-Up MFA)">
+      <bpmn:documentation>Role: HEAD_TRUSTEE / TRUSTEE (checker). Enforces maker_id != checker_id and Step-Up MFA (auth_time &lt;= 300s). Approving stops future payouts permanently while retaining longitudinal history.</bpmn:documentation>
+      <bpmn:incoming>Flow_DiscontinueMaker_Submit</bpmn:incoming>
+      <bpmn:outgoing>Flow_DiscontinueChecker_Gateway</bpmn:outgoing>
+      <bpmn:ioSpecification id="IO_DiscontinueChecker">
+        <bpmn:dataOutput id="DO_discontinueCheckerOutcome" name="discontinueCheckerOutcome" />
+      </bpmn:ioSpecification>
+      <bpmn:dataOutputAssociation id="Assoc_discontinueCheckerOutcome" sourceRef="DO_discontinueCheckerOutcome" targetRef="DOR_discontinueCheckerOutcome" />
+    </bpmn:userTask>
+
+    <bpmn:exclusiveGateway id="Gateway_DiscontinueChecker" name="Trustee discontinue decision" default="Flow_DiscontinueChecker_Invalid">
+      <bpmn:incoming>Flow_DiscontinueChecker_Gateway</bpmn:incoming>
+      <bpmn:outgoing>Flow_DiscontinueChecker_Approve</bpmn:outgoing>
+      <bpmn:outgoing>Flow_DiscontinueChecker_Reject</bpmn:outgoing>
+      <bpmn:outgoing>Flow_DiscontinueChecker_Invalid</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:serviceTask id="ServiceTask_ArchiveLongitudinalHistory" name="Finalize Discontinued, update forecast &amp; notify student" implementation="${environment.services.finalizeThulirDiscontinued}">
+      <bpmn:incoming>Flow_DiscontinueChecker_Approve</bpmn:incoming>
+      <bpmn:outgoing>Flow_Archive_EndDiscontinued</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:endEvent id="EndEvent_Discontinued" name="Discontinued (history &amp; MEMBER retained)">
+      <bpmn:incoming>Flow_Archive_EndDiscontinued</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <!-- Completed -> Course Progression OR Alumni (JobSearch -> Working) -->
+    <bpmn:serviceTask id="ServiceTask_NotifyAlumniPrompt" name="Notify student &amp; Coordinator: course completed / alumni prompt" implementation="${environment.services.notifyThulirAlumniPrompt}">
+      <bpmn:incoming>Flow_Studying_Completed</bpmn:incoming>
+      <bpmn:incoming>Flow_SelfFunded_Completed</bpmn:incoming>
+      <bpmn:incoming>Flow_ProgLead_Decline</bpmn:incoming>
+      <bpmn:incoming>Flow_ProgChecker_Decline</bpmn:incoming>
+      <bpmn:outgoing>Flow_AlumniPrompt_Update</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:userTask id="UserTask_UpdateAlumniProfile" name="Update Completed / JobSearch / Working profile or request next course">
+      <bpmn:documentation>Role: THULIR_STUDENT (portal.suct.in) or THULIR_COORDINATOR proxy. Captures employment_status, country/state/city, skills, willing_to_mentor, can_refer_jobs — OR submits a request for support in a subsequent course (e.g. M.E.).</bpmn:documentation>
+      <bpmn:incoming>Flow_AlumniPrompt_Update</bpmn:incoming>
+      <bpmn:incoming>Flow_Alumni_JobSearch</bpmn:incoming>
+      <bpmn:outgoing>Flow_Alumni_Gateway</bpmn:outgoing>
+      <bpmn:ioSpecification id="IO_Alumni">
+        <bpmn:dataOutput id="DO_alumniOutcome" name="alumniOutcome" />
+      </bpmn:ioSpecification>
+      <bpmn:dataOutputAssociation id="Assoc_alumniOutcome" sourceRef="DO_alumniOutcome" targetRef="DOR_alumniOutcome" />
+    </bpmn:userTask>
+
+    <bpmn:boundaryEvent id="Boundary_AlumniStaleTimer" name="Stale alumni profile check-in due" attachedToRef="UserTask_UpdateAlumniProfile" cancelActivity="false">
+      <bpmn:outgoing>Flow_AlumniStale_Remind</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="TimerDef_AlumniStale">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">${environment.variables.alumniCheckInWindow}</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+
+    <bpmn:exclusiveGateway id="Gateway_AlumniStatus" name="Post-completion path" default="Flow_Alumni_Invalid">
+      <bpmn:incoming>Flow_Alumni_Gateway</bpmn:incoming>
+      <bpmn:outgoing>Flow_Alumni_JobSearch</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Alumni_Working</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Alumni_NextCourse</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Alumni_Invalid</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <!-- Successive Course Progression (REQ-THULIR-03, REQ-THULIR-18, REQ-THULIR-20) -->
+    <bpmn:userTask id="UserTask_CourseProgressionReview" name="Lead reviews next-course progression support (maker)">
+      <bpmn:documentation>Role: THULIR_LEAD (maker). Reviews full longitudinal history for student progressing to another recognised course under the same thulir_id.</bpmn:documentation>
+      <bpmn:incoming>Flow_Alumni_NextCourse</bpmn:incoming>
+      <bpmn:outgoing>Flow_ProgLead_Gateway</bpmn:outgoing>
+      <bpmn:ioSpecification id="IO_ProgLead">
+        <bpmn:dataOutput id="DO_progressionLeadOutcome" name="progressionLeadOutcome" />
+      </bpmn:ioSpecification>
+      <bpmn:dataOutputAssociation id="Assoc_progressionLeadOutcome" sourceRef="DO_progressionLeadOutcome" targetRef="DOR_progressionLeadOutcome" />
+    </bpmn:userTask>
+
+    <bpmn:exclusiveGateway id="Gateway_CourseProgressionLead" name="Lead progression decision" default="Flow_ProgLead_Invalid">
+      <bpmn:incoming>Flow_ProgLead_Gateway</bpmn:incoming>
+      <bpmn:outgoing>Flow_ProgLead_Recommend</bpmn:outgoing>
+      <bpmn:outgoing>Flow_ProgLead_Decline</bpmn:outgoing>
+      <bpmn:outgoing>Flow_ProgLead_Invalid</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:userTask id="UserTask_ProgressionChecker" name="Trustee approves next-course support (checker, Step-Up MFA)">
+      <bpmn:documentation>Role: HEAD_TRUSTEE / TRUSTEE (checker). Approves or declines SUCT assistance for the next course (maker_id != checker_id).</bpmn:documentation>
+      <bpmn:incoming>Flow_ProgLead_Recommend</bpmn:incoming>
+      <bpmn:outgoing>Flow_ProgChecker_Gateway</bpmn:outgoing>
+      <bpmn:ioSpecification id="IO_ProgChecker">
+        <bpmn:dataOutput id="DO_progressionCheckerOutcome" name="progressionCheckerOutcome" />
+      </bpmn:ioSpecification>
+      <bpmn:dataOutputAssociation id="Assoc_progressionCheckerOutcome" sourceRef="DO_progressionCheckerOutcome" targetRef="DOR_progressionCheckerOutcome" />
+    </bpmn:userTask>
+
+    <bpmn:exclusiveGateway id="Gateway_ProgressionChecker" name="Trustee progression decision" default="Flow_ProgChecker_Invalid">
+      <bpmn:incoming>Flow_ProgChecker_Gateway</bpmn:incoming>
+      <bpmn:outgoing>Flow_ProgChecker_Approve</bpmn:outgoing>
+      <bpmn:outgoing>Flow_ProgChecker_Decline</bpmn:outgoing>
+      <bpmn:outgoing>Flow_ProgChecker_Invalid</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:serviceTask id="ServiceTask_NotifyStatusChange" name="Finalize Working alumni status &amp; retain MEMBER access" implementation="${environment.services.finalizeThulirWorkingAlumni}">
+      <bpmn:incoming>Flow_Alumni_Working</bpmn:incoming>
+      <bpmn:outgoing>Flow_Working_End</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:endEvent id="EndEvent_WorkingAlumni" name="Working Alumni (mentorship &amp; MEMBER active)">
+      <bpmn:incoming>Flow_Working_End</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:serviceTask id="ServiceTask_SendAlumniReminder" name="Send periodic alumni employment check-in" implementation="${environment.services.remindThulirAlumni}">
+      <bpmn:incoming>Flow_AlumniStale_Remind</bpmn:incoming>
+      <bpmn:outgoing>Flow_AlumniRem_End</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:endEvent id="EndEvent_AlumniReminderSent" name="Alumni reminder sent">
+      <bpmn:incoming>Flow_AlumniRem_End</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:serviceTask id="ServiceTask_DecisionException" name="Flag invalid decision (exception)" implementation="${environment.services.flagThulirDecisionException}">
+      <bpmn:incoming>Flow_Studying_Invalid</bpmn:incoming>
+      <bpmn:incoming>Flow_Review_Invalid</bpmn:incoming>
+      <bpmn:incoming>Flow_SelfFunded_Invalid</bpmn:incoming>
+      <bpmn:incoming>Flow_Hold_Invalid</bpmn:incoming>
+      <bpmn:incoming>Flow_DiscontinueMaker_Invalid</bpmn:incoming>
+      <bpmn:incoming>Flow_DiscontinueChecker_Invalid</bpmn:incoming>
+      <bpmn:incoming>Flow_Alumni_Invalid</bpmn:incoming>
+      <bpmn:incoming>Flow_ProgLead_Invalid</bpmn:incoming>
+      <bpmn:incoming>Flow_ProgChecker_Invalid</bpmn:incoming>
+      <bpmn:outgoing>Flow_DecisionException_End</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:endEvent id="EndEvent_DecisionException" name="Invalid decision — manual intervention">
+      <bpmn:incoming>Flow_DecisionException_End</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <!-- Sequence Flows -->
+    <bpmn:sequenceFlow id="Flow_Start_Welcome" sourceRef="StartEvent_StudentEnrolled" targetRef="ServiceTask_SendWelcome" />
+    <bpmn:sequenceFlow id="Flow_Welcome_Onboard" sourceRef="ServiceTask_SendWelcome" targetRef="UserTask_StudentOnboarding" />
+    <bpmn:sequenceFlow id="Flow_Onboard_Forecast" sourceRef="UserTask_StudentOnboarding" targetRef="ServiceTask_UpdateForecast" />
+    <bpmn:sequenceFlow id="Flow_Forecast_Studying" sourceRef="ServiceTask_UpdateForecast" targetRef="UserTask_StudyingActive" />
+    <bpmn:sequenceFlow id="Flow_Studying_Gateway" sourceRef="UserTask_StudyingActive" targetRef="Gateway_StudyingAction" />
+    <bpmn:sequenceFlow id="Flow_Timer_PeriodicReview" sourceRef="Boundary_PeriodicReviewTimer" targetRef="UserTask_PeriodicTrustReview" />
+
+    <bpmn:sequenceFlow id="Flow_Studying_SelfFunded" name="self_funded" sourceRef="Gateway_StudyingAction" targetRef="UserTask_SelfFundedState">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.studyingAction, 'self_funded')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Studying_OnHold" name="on_hold" sourceRef="Gateway_StudyingAction" targetRef="UserTask_StudentOnHold">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.studyingAction, 'on_hold')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Studying_Completed" name="completed" sourceRef="Gateway_StudyingAction" targetRef="ServiceTask_NotifyAlumniPrompt">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.studyingAction, 'completed')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Studying_Discontinue" name="discontinue" sourceRef="Gateway_StudyingAction" targetRef="UserTask_DiscontinueMaker">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.studyingAction, 'discontinue')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Studying_Invalid" sourceRef="Gateway_StudyingAction" targetRef="ServiceTask_DecisionException" />
+
+    <bpmn:sequenceFlow id="Flow_Review_Gateway" sourceRef="UserTask_PeriodicTrustReview" targetRef="Gateway_PeriodicReviewDecision" />
+    <bpmn:sequenceFlow id="Flow_Review_Continue" name="continue / revise" sourceRef="Gateway_PeriodicReviewDecision" targetRef="ServiceTask_UpdateForecast">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.reviewOutcome, 'continue')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Review_SelfFunded" name="self_funded" sourceRef="Gateway_PeriodicReviewDecision" targetRef="UserTask_SelfFundedState">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.reviewOutcome, 'self_funded')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Review_OnHold" name="pause" sourceRef="Gateway_PeriodicReviewDecision" targetRef="UserTask_StudentOnHold">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.reviewOutcome, 'on_hold')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Review_Discontinue" name="discontinue" sourceRef="Gateway_PeriodicReviewDecision" targetRef="UserTask_DiscontinueMaker">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.reviewOutcome, 'discontinue')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Review_Invalid" sourceRef="Gateway_PeriodicReviewDecision" targetRef="ServiceTask_DecisionException" />
+
+    <bpmn:sequenceFlow id="Flow_SelfFunded_Gateway" sourceRef="UserTask_SelfFundedState" targetRef="Gateway_SelfFundedAction" />
+    <bpmn:sequenceFlow id="Flow_SelfFunded_Resume" name="resume studying" sourceRef="Gateway_SelfFundedAction" targetRef="ServiceTask_UpdateForecast">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.selfFundedAction, 'resume')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_SelfFunded_Completed" name="completed" sourceRef="Gateway_SelfFundedAction" targetRef="ServiceTask_NotifyAlumniPrompt">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.selfFundedAction, 'completed')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_SelfFunded_Discontinue" name="discontinue" sourceRef="Gateway_SelfFundedAction" targetRef="UserTask_DiscontinueMaker">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.selfFundedAction, 'discontinue')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_SelfFunded_Invalid" sourceRef="Gateway_SelfFundedAction" targetRef="ServiceTask_DecisionException" />
+
+    <bpmn:sequenceFlow id="Flow_Hold_Gateway" sourceRef="UserTask_StudentOnHold" targetRef="Gateway_StudentHoldAction" />
+    <bpmn:sequenceFlow id="Flow_Hold_Resume" name="resume studying" sourceRef="Gateway_StudentHoldAction" targetRef="ServiceTask_UpdateForecast">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.holdAction, 'resume')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Hold_Discontinue" name="discontinue" sourceRef="Gateway_StudentHoldAction" targetRef="UserTask_DiscontinueMaker">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.holdAction, 'discontinue')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Hold_Invalid" sourceRef="Gateway_StudentHoldAction" targetRef="ServiceTask_DecisionException" />
+
+    <bpmn:sequenceFlow id="Flow_DiscontinueMaker_Gateway" sourceRef="UserTask_DiscontinueMaker" targetRef="Gateway_DiscontinueMaker" />
+    <bpmn:sequenceFlow id="Flow_DiscontinueMaker_Submit" name="submit to checker" sourceRef="Gateway_DiscontinueMaker" targetRef="UserTask_DiscontinueChecker">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.discontinueMakerOutcome, 'submit')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_DiscontinueMaker_Cancel" name="cancel &amp; resume" sourceRef="Gateway_DiscontinueMaker" targetRef="ServiceTask_UpdateForecast">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.discontinueMakerOutcome, 'cancel')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_DiscontinueMaker_Invalid" sourceRef="Gateway_DiscontinueMaker" targetRef="ServiceTask_DecisionException" />
+
+    <bpmn:sequenceFlow id="Flow_DiscontinueChecker_Gateway" sourceRef="UserTask_DiscontinueChecker" targetRef="Gateway_DiscontinueChecker" />
+    <bpmn:sequenceFlow id="Flow_DiscontinueChecker_Approve" name="approve" sourceRef="Gateway_DiscontinueChecker" targetRef="ServiceTask_ArchiveLongitudinalHistory">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.discontinueCheckerOutcome, 'approve')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_DiscontinueChecker_Reject" name="reject &amp; resume" sourceRef="Gateway_DiscontinueChecker" targetRef="ServiceTask_UpdateForecast">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.discontinueCheckerOutcome, 'reject')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_DiscontinueChecker_Invalid" sourceRef="Gateway_DiscontinueChecker" targetRef="ServiceTask_DecisionException" />
+    <bpmn:sequenceFlow id="Flow_Archive_EndDiscontinued" sourceRef="ServiceTask_ArchiveLongitudinalHistory" targetRef="EndEvent_Discontinued" />
+
+    <bpmn:sequenceFlow id="Flow_AlumniPrompt_Update" sourceRef="ServiceTask_NotifyAlumniPrompt" targetRef="UserTask_UpdateAlumniProfile" />
+    <bpmn:sequenceFlow id="Flow_Alumni_Gateway" sourceRef="UserTask_UpdateAlumniProfile" targetRef="Gateway_AlumniStatus" />
+    <bpmn:sequenceFlow id="Flow_AlumniStale_Remind" sourceRef="Boundary_AlumniStaleTimer" targetRef="ServiceTask_SendAlumniReminder" />
+    <bpmn:sequenceFlow id="Flow_AlumniRem_End" sourceRef="ServiceTask_SendAlumniReminder" targetRef="EndEvent_AlumniReminderSent" />
+
+    <bpmn:sequenceFlow id="Flow_Alumni_JobSearch" name="job_search" sourceRef="Gateway_AlumniStatus" targetRef="UserTask_UpdateAlumniProfile">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.alumniOutcome, 'job_search')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Alumni_Working" name="working" sourceRef="Gateway_AlumniStatus" targetRef="ServiceTask_NotifyStatusChange">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.alumniOutcome, 'working')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Alumni_NextCourse" name="next_course" sourceRef="Gateway_AlumniStatus" targetRef="UserTask_CourseProgressionReview">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.alumniOutcome, 'next_course')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Alumni_Invalid" sourceRef="Gateway_AlumniStatus" targetRef="ServiceTask_DecisionException" />
+
+    <bpmn:sequenceFlow id="Flow_ProgLead_Gateway" sourceRef="UserTask_CourseProgressionReview" targetRef="Gateway_CourseProgressionLead" />
+    <bpmn:sequenceFlow id="Flow_ProgLead_Recommend" name="recommend" sourceRef="Gateway_CourseProgressionLead" targetRef="UserTask_ProgressionChecker">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.progressionLeadOutcome, 'recommend')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_ProgLead_Decline" name="decline" sourceRef="Gateway_CourseProgressionLead" targetRef="ServiceTask_NotifyAlumniPrompt">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.progressionLeadOutcome, 'decline')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_ProgLead_Invalid" sourceRef="Gateway_CourseProgressionLead" targetRef="ServiceTask_DecisionException" />
+
+    <bpmn:sequenceFlow id="Flow_ProgChecker_Gateway" sourceRef="UserTask_ProgressionChecker" targetRef="Gateway_ProgressionChecker" />
+    <bpmn:sequenceFlow id="Flow_ProgChecker_Approve" name="approve next course" sourceRef="Gateway_ProgressionChecker" targetRef="UserTask_StudentOnboarding">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.progressionCheckerOutcome, 'approve')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_ProgChecker_Decline" name="decline" sourceRef="Gateway_ProgressionChecker" targetRef="ServiceTask_NotifyAlumniPrompt">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.services.decisionIs(environment.variables.data.progressionCheckerOutcome, 'decline')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_ProgChecker_Invalid" sourceRef="Gateway_ProgressionChecker" targetRef="ServiceTask_DecisionException" />
+
+    <bpmn:sequenceFlow id="Flow_Working_End" sourceRef="ServiceTask_NotifyStatusChange" targetRef="EndEvent_WorkingAlumni" />
+    <bpmn:sequenceFlow id="Flow_DecisionException_End" sourceRef="ServiceTask_DecisionException" targetRef="EndEvent_DecisionException" />
+  </bpmn:process>
+
+  <bpmndi:BPMNDiagram id="BPMNDiagram_Process_ThulirStudentLifecycle">
+    <bpmndi:BPMNPlane id="BPMNPlane_Process_ThulirStudentLifecycle" bpmnElement="Process_ThulirStudentLifecycle">
+      <bpmndi:BPMNShape id="Lane_Student_di" bpmnElement="Lane_Student" isHorizontal="false">
+        <dc:Bounds x="80" y="60" width="340" height="1720" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Coordinator_di" bpmnElement="Lane_Coordinator" isHorizontal="false">
+        <dc:Bounds x="440" y="60" width="520" height="1720" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Lead_di" bpmnElement="Lane_Lead" isHorizontal="false">
+        <dc:Bounds x="980" y="60" width="340" height="1720" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Trustee_di" bpmnElement="Lane_Trustee" isHorizontal="false">
+        <dc:Bounds x="1340" y="60" width="340" height="1720" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="StartEvent_StudentEnrolled_di" bpmnElement="StartEvent_StudentEnrolled">
+        <dc:Bounds x="220" y="100" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="UserTask_StudentOnboarding_di" bpmnElement="UserTask_StudentOnboarding">
+        <dc:Bounds x="150" y="220" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="UserTask_UpdateAlumniProfile_di" bpmnElement="UserTask_UpdateAlumniProfile">
+        <dc:Bounds x="120" y="1060" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Boundary_AlumniStaleTimer_di" bpmnElement="Boundary_AlumniStaleTimer">
+        <dc:Bounds x="187" y="1122" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_AlumniStatus_di" bpmnElement="Gateway_AlumniStatus" isMarkerVisible="true">
+        <dc:Bounds x="320" y="1075" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_WorkingAlumni_di" bpmnElement="EndEvent_WorkingAlumni">
+        <dc:Bounds x="220" y="1340" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ServiceTask_SendWelcome_di" bpmnElement="ServiceTask_SendWelcome">
+        <dc:Bounds x="470" y="100" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ServiceTask_UpdateForecast_di" bpmnElement="ServiceTask_UpdateForecast">
+        <dc:Bounds x="470" y="220" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="UserTask_StudyingActive_di" bpmnElement="UserTask_StudyingActive">
+        <dc:Bounds x="470" y="360" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Boundary_PeriodicReviewTimer_di" bpmnElement="Boundary_PeriodicReviewTimer">
+        <dc:Bounds x="537" y="422" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_StudyingAction_di" bpmnElement="Gateway_StudyingAction" isMarkerVisible="true">
+        <dc:Bounds x="680" y="375" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="UserTask_SelfFundedState_di" bpmnElement="UserTask_SelfFundedState">
+        <dc:Bounds x="470" y="520" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_SelfFundedAction_di" bpmnElement="Gateway_SelfFundedAction" isMarkerVisible="true">
+        <dc:Bounds x="680" y="535" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="UserTask_StudentOnHold_di" bpmnElement="UserTask_StudentOnHold">
+        <dc:Bounds x="470" y="670" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_StudentHoldAction_di" bpmnElement="Gateway_StudentHoldAction" isMarkerVisible="true">
+        <dc:Bounds x="680" y="685" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ServiceTask_NotifyAlumniPrompt_di" bpmnElement="ServiceTask_NotifyAlumniPrompt">
+        <dc:Bounds x="470" y="920" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ServiceTask_SendAlumniReminder_di" bpmnElement="ServiceTask_SendAlumniReminder">
+        <dc:Bounds x="470" y="1180" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_AlumniReminderSent_di" bpmnElement="EndEvent_AlumniReminderSent">
+        <dc:Bounds x="700" y="1202" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ServiceTask_NotifyStatusChange_di" bpmnElement="ServiceTask_NotifyStatusChange">
+        <dc:Bounds x="470" y="1320" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ServiceTask_ArchiveLongitudinalHistory_di" bpmnElement="ServiceTask_ArchiveLongitudinalHistory">
+        <dc:Bounds x="470" y="1450" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_Discontinued_di" bpmnElement="EndEvent_Discontinued">
+        <dc:Bounds x="700" y="1472" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ServiceTask_DecisionException_di" bpmnElement="ServiceTask_DecisionException">
+        <dc:Bounds x="470" y="1580" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_DecisionException_di" bpmnElement="EndEvent_DecisionException">
+        <dc:Bounds x="700" y="1602" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="UserTask_PeriodicTrustReview_di" bpmnElement="UserTask_PeriodicTrustReview">
+        <dc:Bounds x="1010" y="360" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_PeriodicReviewDecision_di" bpmnElement="Gateway_PeriodicReviewDecision" isMarkerVisible="true">
+        <dc:Bounds x="1220" y="375" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="UserTask_DiscontinueMaker_di" bpmnElement="UserTask_DiscontinueMaker">
+        <dc:Bounds x="1010" y="670" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_DiscontinueMaker_di" bpmnElement="Gateway_DiscontinueMaker" isMarkerVisible="true">
+        <dc:Bounds x="1220" y="685" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="UserTask_CourseProgressionReview_di" bpmnElement="UserTask_CourseProgressionReview">
+        <dc:Bounds x="1010" y="1060" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_CourseProgressionLead_di" bpmnElement="Gateway_CourseProgressionLead" isMarkerVisible="true">
+        <dc:Bounds x="1220" y="1075" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="UserTask_DiscontinueChecker_di" bpmnElement="UserTask_DiscontinueChecker">
+        <dc:Bounds x="1370" y="670" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_DiscontinueChecker_di" bpmnElement="Gateway_DiscontinueChecker" isMarkerVisible="true">
+        <dc:Bounds x="1580" y="685" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="UserTask_ProgressionChecker_di" bpmnElement="UserTask_ProgressionChecker">
+        <dc:Bounds x="1370" y="1060" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_ProgressionChecker_di" bpmnElement="Gateway_ProgressionChecker" isMarkerVisible="true">
+        <dc:Bounds x="1580" y="1075" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_Start_Welcome_di" bpmnElement="Flow_Start_Welcome">
+        <di:waypoint x="238" y="136" />
+        <di:waypoint x="238" y="118" />
+        <di:waypoint x="555" y="118" />
+        <di:waypoint x="555" y="100" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Welcome_Onboard_di" bpmnElement="Flow_Welcome_Onboard">
+        <di:waypoint x="555" y="180" />
+        <di:waypoint x="555" y="200" />
+        <di:waypoint x="235" y="200" />
+        <di:waypoint x="235" y="220" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Onboard_Forecast_di" bpmnElement="Flow_Onboard_Forecast">
+        <di:waypoint x="320" y="260" />
+        <di:waypoint x="470" y="260" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Forecast_Studying_di" bpmnElement="Flow_Forecast_Studying">
+        <di:waypoint x="555" y="300" />
+        <di:waypoint x="555" y="360" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Studying_Gateway_di" bpmnElement="Flow_Studying_Gateway">
+        <di:waypoint x="640" y="400" />
+        <di:waypoint x="680" y="400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Timer_PeriodicReview_di" bpmnElement="Flow_Timer_PeriodicReview">
+        <di:waypoint x="555" y="422" />
+        <di:waypoint x="555" y="402" />
+        <di:waypoint x="512" y="402" />
+        <di:waypoint x="512" y="400" />
+        <di:waypoint x="1010" y="400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Studying_SelfFunded_di" bpmnElement="Flow_Studying_SelfFunded">
+        <di:waypoint x="705" y="425" />
+        <di:waypoint x="705" y="472" />
+        <di:waypoint x="555" y="472" />
+        <di:waypoint x="555" y="520" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Studying_OnHold_di" bpmnElement="Flow_Studying_OnHold">
+        <di:waypoint x="705" y="425" />
+        <di:waypoint x="705" y="547" />
+        <di:waypoint x="555" y="547" />
+        <di:waypoint x="555" y="670" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Studying_Completed_di" bpmnElement="Flow_Studying_Completed">
+        <di:waypoint x="705" y="425" />
+        <di:waypoint x="705" y="672" />
+        <di:waypoint x="555" y="672" />
+        <di:waypoint x="555" y="920" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Studying_Discontinue_di" bpmnElement="Flow_Studying_Discontinue">
+        <di:waypoint x="705" y="425" />
+        <di:waypoint x="705" y="547" />
+        <di:waypoint x="1095" y="547" />
+        <di:waypoint x="1095" y="670" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Studying_Invalid_di" bpmnElement="Flow_Studying_Invalid">
+        <di:waypoint x="705" y="425" />
+        <di:waypoint x="705" y="1002" />
+        <di:waypoint x="555" y="1002" />
+        <di:waypoint x="555" y="1580" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Review_Gateway_di" bpmnElement="Flow_Review_Gateway">
+        <di:waypoint x="1180" y="400" />
+        <di:waypoint x="1220" y="400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Review_Continue_di" bpmnElement="Flow_Review_Continue">
+        <di:waypoint x="1245" y="375" />
+        <di:waypoint x="1245" y="355" />
+        <di:waypoint x="445" y="355" />
+        <di:waypoint x="445" y="260" />
+        <di:waypoint x="470" y="260" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Review_SelfFunded_di" bpmnElement="Flow_Review_SelfFunded">
+        <di:waypoint x="1245" y="425" />
+        <di:waypoint x="1245" y="472" />
+        <di:waypoint x="555" y="472" />
+        <di:waypoint x="555" y="520" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Review_OnHold_di" bpmnElement="Flow_Review_OnHold">
+        <di:waypoint x="1245" y="425" />
+        <di:waypoint x="1245" y="547" />
+        <di:waypoint x="555" y="547" />
+        <di:waypoint x="555" y="670" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Review_Discontinue_di" bpmnElement="Flow_Review_Discontinue">
+        <di:waypoint x="1245" y="425" />
+        <di:waypoint x="1245" y="547" />
+        <di:waypoint x="1095" y="547" />
+        <di:waypoint x="1095" y="670" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Review_Invalid_di" bpmnElement="Flow_Review_Invalid">
+        <di:waypoint x="1245" y="425" />
+        <di:waypoint x="1245" y="1002" />
+        <di:waypoint x="555" y="1002" />
+        <di:waypoint x="555" y="1580" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_SelfFunded_Gateway_di" bpmnElement="Flow_SelfFunded_Gateway">
+        <di:waypoint x="640" y="560" />
+        <di:waypoint x="680" y="560" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_SelfFunded_Resume_di" bpmnElement="Flow_SelfFunded_Resume">
+        <di:waypoint x="705" y="535" />
+        <di:waypoint x="705" y="515" />
+        <di:waypoint x="445" y="515" />
+        <di:waypoint x="445" y="260" />
+        <di:waypoint x="470" y="260" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_SelfFunded_Completed_di" bpmnElement="Flow_SelfFunded_Completed">
+        <di:waypoint x="705" y="585" />
+        <di:waypoint x="705" y="752" />
+        <di:waypoint x="555" y="752" />
+        <di:waypoint x="555" y="920" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_SelfFunded_Discontinue_di" bpmnElement="Flow_SelfFunded_Discontinue">
+        <di:waypoint x="705" y="585" />
+        <di:waypoint x="705" y="627" />
+        <di:waypoint x="1095" y="627" />
+        <di:waypoint x="1095" y="670" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_SelfFunded_Invalid_di" bpmnElement="Flow_SelfFunded_Invalid">
+        <di:waypoint x="705" y="585" />
+        <di:waypoint x="705" y="1082" />
+        <di:waypoint x="555" y="1082" />
+        <di:waypoint x="555" y="1580" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Hold_Gateway_di" bpmnElement="Flow_Hold_Gateway">
+        <di:waypoint x="640" y="710" />
+        <di:waypoint x="680" y="710" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Hold_Resume_di" bpmnElement="Flow_Hold_Resume">
+        <di:waypoint x="705" y="685" />
+        <di:waypoint x="705" y="665" />
+        <di:waypoint x="445" y="665" />
+        <di:waypoint x="445" y="260" />
+        <di:waypoint x="470" y="260" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Hold_Discontinue_di" bpmnElement="Flow_Hold_Discontinue">
+        <di:waypoint x="730" y="710" />
+        <di:waypoint x="1010" y="710" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Hold_Invalid_di" bpmnElement="Flow_Hold_Invalid">
+        <di:waypoint x="705" y="735" />
+        <di:waypoint x="705" y="1157" />
+        <di:waypoint x="555" y="1157" />
+        <di:waypoint x="555" y="1580" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_DiscontinueMaker_Gateway_di" bpmnElement="Flow_DiscontinueMaker_Gateway">
+        <di:waypoint x="1180" y="710" />
+        <di:waypoint x="1220" y="710" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_DiscontinueMaker_Submit_di" bpmnElement="Flow_DiscontinueMaker_Submit">
+        <di:waypoint x="1270" y="710" />
+        <di:waypoint x="1370" y="710" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_DiscontinueMaker_Cancel_di" bpmnElement="Flow_DiscontinueMaker_Cancel">
+        <di:waypoint x="1245" y="685" />
+        <di:waypoint x="1245" y="665" />
+        <di:waypoint x="445" y="665" />
+        <di:waypoint x="445" y="260" />
+        <di:waypoint x="470" y="260" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_DiscontinueMaker_Invalid_di" bpmnElement="Flow_DiscontinueMaker_Invalid">
+        <di:waypoint x="1245" y="735" />
+        <di:waypoint x="1245" y="1157" />
+        <di:waypoint x="555" y="1157" />
+        <di:waypoint x="555" y="1580" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_DiscontinueChecker_Gateway_di" bpmnElement="Flow_DiscontinueChecker_Gateway">
+        <di:waypoint x="1540" y="710" />
+        <di:waypoint x="1580" y="710" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_DiscontinueChecker_Approve_di" bpmnElement="Flow_DiscontinueChecker_Approve">
+        <di:waypoint x="1605" y="735" />
+        <di:waypoint x="1605" y="1092" />
+        <di:waypoint x="555" y="1092" />
+        <di:waypoint x="555" y="1450" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_DiscontinueChecker_Reject_di" bpmnElement="Flow_DiscontinueChecker_Reject">
+        <di:waypoint x="1605" y="685" />
+        <di:waypoint x="1605" y="665" />
+        <di:waypoint x="445" y="665" />
+        <di:waypoint x="445" y="260" />
+        <di:waypoint x="470" y="260" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_DiscontinueChecker_Invalid_di" bpmnElement="Flow_DiscontinueChecker_Invalid">
+        <di:waypoint x="1605" y="735" />
+        <di:waypoint x="1605" y="1157" />
+        <di:waypoint x="555" y="1157" />
+        <di:waypoint x="555" y="1580" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Archive_EndDiscontinued_di" bpmnElement="Flow_Archive_EndDiscontinued">
+        <di:waypoint x="640" y="1490" />
+        <di:waypoint x="700" y="1490" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_AlumniPrompt_Update_di" bpmnElement="Flow_AlumniPrompt_Update">
+        <di:waypoint x="555" y="1000" />
+        <di:waypoint x="555" y="1030" />
+        <di:waypoint x="205" y="1030" />
+        <di:waypoint x="205" y="1060" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Alumni_Gateway_di" bpmnElement="Flow_Alumni_Gateway">
+        <di:waypoint x="290" y="1100" />
+        <di:waypoint x="320" y="1100" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_AlumniStale_Remind_di" bpmnElement="Flow_AlumniStale_Remind">
+        <di:waypoint x="205" y="1158" />
+        <di:waypoint x="205" y="1169" />
+        <di:waypoint x="555" y="1169" />
+        <di:waypoint x="555" y="1180" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_AlumniRem_End_di" bpmnElement="Flow_AlumniRem_End">
+        <di:waypoint x="640" y="1220" />
+        <di:waypoint x="700" y="1220" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Alumni_JobSearch_di" bpmnElement="Flow_Alumni_JobSearch">
+        <di:waypoint x="320" y="1100" />
+        <di:waypoint x="290" y="1100" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Alumni_Working_di" bpmnElement="Flow_Alumni_Working">
+        <di:waypoint x="345" y="1125" />
+        <di:waypoint x="345" y="1222" />
+        <di:waypoint x="555" y="1222" />
+        <di:waypoint x="555" y="1320" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Alumni_NextCourse_di" bpmnElement="Flow_Alumni_NextCourse">
+        <di:waypoint x="370" y="1100" />
+        <di:waypoint x="1010" y="1100" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Alumni_Invalid_di" bpmnElement="Flow_Alumni_Invalid">
+        <di:waypoint x="345" y="1125" />
+        <di:waypoint x="345" y="1352" />
+        <di:waypoint x="555" y="1352" />
+        <di:waypoint x="555" y="1580" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ProgLead_Gateway_di" bpmnElement="Flow_ProgLead_Gateway">
+        <di:waypoint x="1180" y="1100" />
+        <di:waypoint x="1220" y="1100" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ProgLead_Recommend_di" bpmnElement="Flow_ProgLead_Recommend">
+        <di:waypoint x="1270" y="1100" />
+        <di:waypoint x="1370" y="1100" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ProgLead_Decline_di" bpmnElement="Flow_ProgLead_Decline">
+        <di:waypoint x="1245" y="1075" />
+        <di:waypoint x="1245" y="1055" />
+        <di:waypoint x="445" y="1055" />
+        <di:waypoint x="445" y="960" />
+        <di:waypoint x="470" y="960" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ProgLead_Invalid_di" bpmnElement="Flow_ProgLead_Invalid">
+        <di:waypoint x="1245" y="1125" />
+        <di:waypoint x="1245" y="1352" />
+        <di:waypoint x="555" y="1352" />
+        <di:waypoint x="555" y="1580" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ProgChecker_Gateway_di" bpmnElement="Flow_ProgChecker_Gateway">
+        <di:waypoint x="1540" y="1100" />
+        <di:waypoint x="1580" y="1100" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ProgChecker_Approve_di" bpmnElement="Flow_ProgChecker_Approve">
+        <di:waypoint x="1605" y="1075" />
+        <di:waypoint x="1605" y="1055" />
+        <di:waypoint x="125" y="1055" />
+        <di:waypoint x="125" y="260" />
+        <di:waypoint x="150" y="260" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ProgChecker_Decline_di" bpmnElement="Flow_ProgChecker_Decline">
+        <di:waypoint x="1605" y="1075" />
+        <di:waypoint x="1605" y="1055" />
+        <di:waypoint x="445" y="1055" />
+        <di:waypoint x="445" y="960" />
+        <di:waypoint x="470" y="960" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ProgChecker_Invalid_di" bpmnElement="Flow_ProgChecker_Invalid">
+        <di:waypoint x="1605" y="1125" />
+        <di:waypoint x="1605" y="1352" />
+        <di:waypoint x="555" y="1352" />
+        <di:waypoint x="555" y="1580" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Working_End_di" bpmnElement="Flow_Working_End">
+        <di:waypoint x="470" y="1360" />
+        <di:waypoint x="256" y="1358" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_DecisionException_End_di" bpmnElement="Flow_DecisionException_End">
+        <di:waypoint x="640" y="1620" />
+        <di:waypoint x="700" y="1620" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

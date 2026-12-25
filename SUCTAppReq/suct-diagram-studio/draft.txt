@@ -1,0 +1,13 @@
+I have
+
+ Specs & Spec Kit
+
+Canvas Diagrams => 
+
+Mermaid / Sequence 
+
+ Specs & Spec Kit => shall be chagned to Requirements
+
+Canvas diagram and mermaid sequence diagram menu shall be clubbed together And have the common name drawing or whatever the right name would be it would be you can use that.
+
+Also move the decisions if possible into the right area

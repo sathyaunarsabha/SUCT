@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions
+  xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  id="Definitions_Enrolment"
+  targetNamespace="http://suct.local/bpmn"
+>
+  <bpmn:process id="Process_EnrolmentApproval" name="Member Enrolment Approval" isExecutable="true">
+    <bpmn:dataObjectReference id="DataObjectReference_Verified" dataObjectRef="verified" />
+    <bpmn:dataObject id="verified" />
+    <bpmn:dataObjectReference id="DataObjectReference_Approved" dataObjectRef="approved" />
+    <bpmn:dataObject id="approved" />
+
+    <bpmn:startEvent id="StartEvent_Enrolment" name="Application received">
+      <bpmn:outgoing>Flow_Start_Verify</bpmn:outgoing>
+    </bpmn:startEvent>
+
+    <bpmn:userTask id="UserTask_Verify" name="Verify member details">
+      <bpmn:incoming>Flow_Start_Verify</bpmn:incoming>
+      <bpmn:outgoing>Flow_Verify_Decision</bpmn:outgoing>
+      <bpmn:ioSpecification id="InputOutput_Verify">
+        <bpmn:dataOutput id="DataOutput_Verified" name="verified" />
+      </bpmn:ioSpecification>
+      <bpmn:dataOutputAssociation id="Association_Verified" sourceRef="DataOutput_Verified" targetRef="DataObjectReference_Verified" />
+    </bpmn:userTask>
+
+    <bpmn:exclusiveGateway id="Gateway_Verified" name="Details verified?" default="Flow_NotVerified">
+      <bpmn:incoming>Flow_Verify_Decision</bpmn:incoming>
+      <bpmn:outgoing>Flow_Verified</bpmn:outgoing>
+      <bpmn:outgoing>Flow_NotVerified</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:userTask id="UserTask_Review" name="Programme coordinator review">
+      <bpmn:incoming>Flow_Verified</bpmn:incoming>
+      <bpmn:outgoing>Flow_Review_Decision</bpmn:outgoing>
+      <bpmn:ioSpecification id="InputOutput_Review">
+        <bpmn:dataOutput id="DataOutput_Approved" name="approved" />
+      </bpmn:ioSpecification>
+      <bpmn:dataOutputAssociation id="Association_Approved" sourceRef="DataOutput_Approved" targetRef="DataObjectReference_Approved" />
+    </bpmn:userTask>
+
+    <bpmn:exclusiveGateway id="Gateway_Review" name="Approved?" default="Flow_NotApproved">
+      <bpmn:incoming>Flow_Review_Decision</bpmn:incoming>
+      <bpmn:outgoing>Flow_Approved</bpmn:outgoing>
+      <bpmn:outgoing>Flow_NotApproved</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:serviceTask id="ServiceTask_Notify" name="Send approval notice" implementation="${environment.services.notifyApplicant}">
+      <bpmn:incoming>Flow_Approved</bpmn:incoming>
+      <bpmn:outgoing>Flow_Notify_End</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:endEvent id="EndEvent_Approved" name="Enrolled">
+      <bpmn:incoming>Flow_Notify_End</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:endEvent id="EndEvent_Rejected" name="Not enrolled">
+      <bpmn:incoming>Flow_NotVerified</bpmn:incoming>
+      <bpmn:incoming>Flow_NotApproved</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:sequenceFlow id="Flow_Start_Verify" sourceRef="StartEvent_Enrolment" targetRef="UserTask_Verify" />
+    <bpmn:sequenceFlow id="Flow_Verify_Decision" sourceRef="UserTask_Verify" targetRef="Gateway_Verified" />
+    <bpmn:sequenceFlow id="Flow_Verified" name="verified" sourceRef="Gateway_Verified" targetRef="UserTask_Review">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.variables.data.verified}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_NotVerified" name="rejected" sourceRef="Gateway_Verified" targetRef="EndEvent_Rejected" />
+    <bpmn:sequenceFlow id="Flow_Review_Decision" sourceRef="UserTask_Review" targetRef="Gateway_Review" />
+    <bpmn:sequenceFlow id="Flow_Approved" name="approved" sourceRef="Gateway_Review" targetRef="ServiceTask_Notify">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${environment.variables.data.approved}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_NotApproved" name="rejected" sourceRef="Gateway_Review" targetRef="EndEvent_Rejected" />
+    <bpmn:sequenceFlow id="Flow_Notify_End" sourceRef="ServiceTask_Notify" targetRef="EndEvent_Approved" />
+  </bpmn:process>
+
+  <bpmndi:BPMNDiagram id="BPMNDiagram_Enrolment">
+    <bpmndi:BPMNPlane id="BPMNPlane_Enrolment" bpmnElement="Process_EnrolmentApproval">
+      <bpmndi:BPMNShape id="Shape_Start" bpmnElement="StartEvent_Enrolment">
+        <dc:Bounds x="120" y="182" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Verify" bpmnElement="UserTask_Verify">
+        <dc:Bounds x="200" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Verified_Gateway" bpmnElement="Gateway_Verified" isMarkerVisible="true">
+        <dc:Bounds x="350" y="175" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Review" bpmnElement="UserTask_Review">
+        <dc:Bounds x="450" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Review_Gateway" bpmnElement="Gateway_Review" isMarkerVisible="true">
+        <dc:Bounds x="600" y="175" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Notify" bpmnElement="ServiceTask_Notify">
+        <dc:Bounds x="700" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_End_Approved" bpmnElement="EndEvent_Approved">
+        <dc:Bounds x="850" y="182" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_End_Rejected" bpmnElement="EndEvent_Rejected">
+        <dc:Bounds x="530" y="340" width="36" height="36" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNEdge id="Edge_Start_Verify" bpmnElement="Flow_Start_Verify">
+        <di:waypoint x="156" y="200" />
+        <di:waypoint x="200" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Verify_Decision" bpmnElement="Flow_Verify_Decision">
+        <di:waypoint x="300" y="200" />
+        <di:waypoint x="350" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Verified" bpmnElement="Flow_Verified">
+        <di:waypoint x="400" y="200" />
+        <di:waypoint x="450" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_NotVerified" bpmnElement="Flow_NotVerified">
+        <di:waypoint x="375" y="225" />
+        <di:waypoint x="375" y="358" />
+        <di:waypoint x="530" y="358" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Review_Decision" bpmnElement="Flow_Review_Decision">
+        <di:waypoint x="550" y="200" />
+        <di:waypoint x="600" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Approved" bpmnElement="Flow_Approved">
+        <di:waypoint x="650" y="200" />
+        <di:waypoint x="700" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_NotApproved" bpmnElement="Flow_NotApproved">
+        <di:waypoint x="625" y="225" />
+        <di:waypoint x="625" y="358" />
+        <di:waypoint x="566" y="358" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Notify_End" bpmnElement="Flow_Notify_End">
+        <di:waypoint x="800" y="200" />
+        <di:waypoint x="850" y="200" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
