@@ -1,8 +1,4 @@
-<<<<<<< HEAD
 ﻿from __future__ import annotations
-=======
-from __future__ import annotations
->>>>>>> ff9c365fa1d9d8b82fcecb837db066407dfa4b53
 
 from uuid import uuid4
 
@@ -22,7 +18,6 @@ class MockZoomIntegrator:
         self._meeting_counter = 9000000000
         self._meetings: dict[str, dict[str, object]] = {}
         self._registrants: dict[str, dict[str, dict[str, object]]] = {}
-<<<<<<< HEAD
         self._past_meetings: list[dict[str, object]] = [
             {
                 "uuid": "mock-past-uuid-1",
@@ -69,8 +64,6 @@ class MockZoomIntegrator:
             ],
             "mock-past-uuid-1": [],
         }
-=======
->>>>>>> ff9c365fa1d9d8b82fcecb837db066407dfa4b53
 
     def ensure_meeting(self, meeting_id: str) -> None:
         """Register an already-persisted meeting so it still works after a restart."""
@@ -84,13 +77,8 @@ class MockZoomIntegrator:
         self._meetings[meeting_id] = {
             "topic": spec.topic,
             "agenda": spec.agenda,
-<<<<<<< HEAD
             "start_time": spec.start_time_utc,
             "duration": spec.duration_minutes,
-=======
-            "start_time_utc": spec.start_time_utc,
-            "duration_minutes": spec.duration_minutes,
->>>>>>> ff9c365fa1d9d8b82fcecb837db066407dfa4b53
             "timezone": spec.timezone,
         }
         self._registrants[meeting_id] = {}
@@ -101,7 +89,6 @@ class MockZoomIntegrator:
             duration=spec.duration_minutes,
             timezone=spec.timezone,
             join_url=f"https://zoom.mock/j/{meeting_id}",
-<<<<<<< HEAD
             password=spec.passcode or "mockpwd",
         )
 
@@ -132,7 +119,9 @@ class MockZoomIntegrator:
         self._meetings.pop(meeting_id, None)
         self._registrants.pop(meeting_id, None)
 
-    def add_registrant(self, meeting_id: str, spec: RegistrantSpec) -> ZoomRegistrant:
+    def add_registrant(
+        self, meeting_id: str, spec: RegistrantSpec, *, auto_approve: bool = True
+    ) -> ZoomRegistrant:
         self._meeting(meeting_id)
         registrant_id = f"reg-{uuid4().hex[:10]}"
         join_url = (
@@ -160,9 +149,11 @@ class MockZoomIntegrator:
             for item in self._registrants[str(meeting_id)].values()
         ]
 
-    def delete_registrant(self, meeting_id: str, registrant_id: str) -> None:
+    def remove_registrant(self, meeting_id: str, registrant_id: str) -> None:
         self._meeting(meeting_id)
         self._registrants[str(meeting_id)].pop(str(registrant_id), None)
+
+    delete_registrant = remove_registrant
 
     # ---------------------------------------------------------------------- reports
 
@@ -191,6 +182,29 @@ class MockZoomIntegrator:
             seen.add(key)
             result.append(item)
         return result
+
+    def list_report_meetings(self, *, from_date: str, to_date: str) -> list[dict[str, object]]:
+        # Simple mock: return meetings whose start_time falls in the requested window.
+        from datetime import datetime, timezone
+        def parse(v):
+            if not v: return None
+            s = str(v)
+            if s.endswith('Z'): s = s[:-1] + '+00:00'
+            try:
+                dt = datetime.fromisoformat(s)
+            except ValueError:
+                return None
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            return dt.astimezone(timezone.utc).date()
+        start = datetime.fromisoformat(from_date).date()
+        end = datetime.fromisoformat(to_date).date()
+        out = []
+        for item in self.list_past_meetings():
+            d = parse(item.get('start_time'))
+            if d is None or (start <= d <= end):
+                out.append(item)
+        return out
 
     def get_past_meeting_participants(self, meeting_id: str) -> list[dict[str, object]]:
         key = str(meeting_id)
@@ -243,74 +257,3 @@ class MockZoomIntegrator:
                 code="mock_registrant_not_found",
             )
         return record
-=======
-        )
-
-    def update_meeting(self, meeting_id: str, spec: MeetingSpec) -> None:
-        if meeting_id not in self._meetings:
-            raise ZoomApiError(
-                f"Meeting {meeting_id} does not exist.",
-                status_code=404,
-                code=3001,
-            )
-        self._meetings[meeting_id].update(
-            {
-                "topic": spec.topic,
-                "agenda": spec.agenda,
-                "start_time_utc": spec.start_time_utc,
-                "duration_minutes": spec.duration_minutes,
-                "timezone": spec.timezone,
-            }
-        )
-
-    def delete_meeting(self, meeting_id: str) -> None:
-        self._meetings.pop(meeting_id, None)
-        self._registrants.pop(meeting_id, None)
-
-    def add_registrant(
-        self,
-        meeting_id: str,
-        registrant: RegistrantSpec,
-        *,
-        auto_approve: bool = True,
-    ) -> ZoomRegistrant:
-        if meeting_id not in self._meetings:
-            raise ZoomApiError(
-                f"Meeting {meeting_id} does not exist.",
-                status_code=404,
-                code=3001,
-            )
-        registrant_id = f"mock-reg-{uuid4().hex[:12]}"
-        join_url = f"https://zoom.mock/j/{meeting_id}/{registrant_id}?pwd=mock"
-        self._registrants[meeting_id][registrant_id] = {
-            "registrant_id": registrant_id,
-            "join_url": join_url,
-            "status": "approved",
-            "email": registrant.email,
-        }
-        return ZoomRegistrant(
-            registrant_id=registrant_id,
-            join_url=join_url,
-            status="approved",
-            email=registrant.email,
-        )
-
-    def get_registrant(self, meeting_id: str, registrant_id: str) -> ZoomRegistrant:
-        data = self._registrants.get(meeting_id, {}).get(registrant_id)
-        if not data:
-            raise ZoomApiError(
-                f"Registrant {registrant_id} does not exist.",
-                status_code=404,
-                code=300,
-            )
-        return ZoomRegistrant.model_validate(data)
-
-    def list_registrants(self, meeting_id: str) -> list[ZoomRegistrant]:
-        return [
-            ZoomRegistrant.model_validate(item)
-            for item in self._registrants.get(meeting_id, {}).values()
-        ]
-
-    def remove_registrant(self, meeting_id: str, registrant_id: str) -> None:
-        self._registrants.get(meeting_id, {}).pop(registrant_id, None)
->>>>>>> ff9c365fa1d9d8b82fcecb837db066407dfa4b53

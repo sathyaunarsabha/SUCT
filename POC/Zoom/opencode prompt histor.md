@@ -839,7 +839,6 @@ cd C:\Rakesh\SUS_Github\SUCT\POC\Zoom\downloader
 - Secrets (Zoom credentials/tokens/passwords from local env or logs) were intentionally redacted.
 - This export is a structured transcript/summary based on the conversation context available across sessions.
 - The original export is preserved in sections 1-5; continuation sections are 6-9 (Meeting SDK), 10-12 (Meeting SDK follow-up Q&A), and 13-18 (Zoom downloader + AudioProcessing + fixes).
-<<<<<<< HEAD
 ---
 
 ## 19. New request: past hosted meetings + attendance download (unique users)
@@ -967,5 +966,59 @@ cd C:\Rakesh\SUS_Github\SUCT\POC\Zoom\downloader
 - Redacted secrets/tokens/passwords.
 
 ---
-=======
->>>>>>> ff9c365fa1d9d8b82fcecb837db066407dfa4b53
+
+## 26. Merge conflict cleanup + live Zoom API diagnosis (only 6 meetings / attendance error)
+
+**User:**
+> am seeing the error "Could not load attendance. Meeting does not exist: <UUID>." There are only 6 meeting loaded where as there would be many in the last four months. Check what is the issue in getting the meeting details. is the meeting information saved locally and used? I had asked that I dont want to visually see the UUID, after this change the issues are seen. Earlier we were able to see all the meetings and participants information.
+
+**Merge conflict resolution (incomplete merge):**
+- Resolved <<<<<<</=======/>>>>>>> markers across 16 Zoom POC source/doc files by keeping the local side (which contains the attendance report feature).
+- Fixed additional merge-mismatch regressions discovered by the full test suite: uild_meeting_payload now sets default_password: True on create; ZoomIntegrator/MockZoomIntegrator accept uto_approve in dd_registrant and expose emove_registrant; ZoomRegistrant accepts Zoom's id as egistrant_id; registrant payload omits empty last_name.
+
+**Live Zoom API diagnosis (against configured S2S host):**
+- /users/{host}/meetings?type=previous_meetings returned 157 occurrences (105 in the last 4 months), but only 6 distinct UUIDs because recurring meetings (type 8) repeat a single *series* UUID across all occurrences. Backend dedupe by uuid alone collapsed 105 rows to 6.
+- The series UUID is rejected by /past_meetings/{uuid} and /past_meetings/{uuid}/participants with HTTP 404 ("Meeting does not exist"), producing the displayed error.
+- The S2S OAuth token lacked report scopes: eport:read:user:admin and eport:read:list_meeting_participants:admin, so /report/users/{host}/meetings and /report/meetings/{uuid}/participants returned HTTP 400.
+- /past_meetings/{numericId} and /past_meetings/{numericId}/participants work with existing meeting scopes and return full participant records (name, user_email, user_id, join_time, leave_time, duration, status).
+- Local SQLite only stores app-created meetings/users/registrants (1 meeting, 5 users); past meetings and attendance are fetched live from Zoom, not cached locally.
+
+**Fixes applied:**
+- ReportsService.list_past_meetings: dedupe by (meeting_id, start_time) instead of UUID so every recurring occurrence appears; merge report API meetings only when scopes allow.
+- ZoomReportsAPI: numeric meeting ID tried first for /past_meetings/{id} and /past_meetings/{id}/participants; report participant endpoint used as per-instance fallback when scopes are enabled; missing-scope responses are cached to avoid repeated 400 calls.
+- Removed all UUID exposure from API responses, CSV, and UI (uuid, meeting_uuid, attendee unique_key display); redacted base64-like UUID tokens from user-facing error messages.
+- Frontend uses numeric meeting ID for attendance and CSV; fixed garbled recurring label; added note that recurring meetings show attendance for the most recent instance when report scopes are absent.
+- Repaired mojibake characters in POC/Zoom/README.md and documented report scopes and recurring-meeting behavior.
+
+**Validation:**
+- cd POC/Zoom/backend && .\.venv\Scripts\python.exe -m pytest -q passed (19 tests, including new recurring-occurrence regression test).
+- cd POC/Zoom/frontend && cmd /c "npx tsc -b --pretty false" passed.
+- Live check: /api/reports/past-meetings?months=4 returned 105 meetings; /api/reports/attendance?meeting_id=<numericId> returned 12 sessions / 12 unique attendees; CSV contains no Meeting UUID; failing UUID error message redacted to <hidden>.
+
+---
+
+## 27. Dot colors, last-3-days gap, and name-based attendee dedupe
+
+**User:**
+> 1. you are showing some meetings with red dot and other with blue dot, what does it mean ?
+> 2. why am I not seeing meetings in last 3 days ?
+> 3. I want to dedupe by name. currently same name and different zoom userid is shown as separate entries, I want them to be shown as single entry in the unique attendees section.
+
+**Answers / findings:**
+1. Colored dots mark recurring meeting topics: PastMeetingsPage.tsx counts how many times each topic appears in the 4-month window; if >1, a dot is shown with a deterministic color hashed from the normalized topic (meetingColor). Same topic = same color (blue/red/green/etc. simply reflect different topics). Non-recurring meetings show an invisible placeholder dot. Added an explicit legend and a tooltip showing the topic name.
+2. Zoom's /users/{host}/meetings?type=previous_meetings has an approximately 3-day reporting lag (latest start_time was 2026-12-20 while current UTC was 2026-12-23). Report scopes (eport:read:user:admin, eport:read:list_meeting_participants:admin) are now active on the S2S OAuth app, so /report/users/{host}/meetings supplies the recent occurrences. The backend already merges both sources (475 meetings, 8 in the last 3 days). To make attendance exact for those recent/recurring occurrences, the backend now resolves the hidden per-instance UUID from (meeting_id, start_time) via the report API (cached 5 min) and calls /report/meetings/{instanceUUID}/participants, never exposing the UUID in UI, API responses, error messages, or CSV.
+3. Unique attendees are now deduped by normalized participant name (case-insensitive, whitespace collapsed), regardless of differing Zoom user IDs or emails. All distinct emails and Zoom user IDs for that name are joined with ;  in the attendee row; raw sessions remain unchanged.
+
+**Files updated:**
+- ackend/app/services/reports.py: _norm_name, name-first _unique_key, simplified _build_attendance, _find_report_instance, start_time parameter on get_attendance_report.
+- ackend/app/integrations/zoom/reports.py: 5-minute cache for report meetings.
+- ackend/app/routers/reports.py, rontend/src/api.ts, rontend/src/pages/PastMeetingsPage.tsx: pass start_time for exact per-instance attendance/CSV; removed frontend duplicate merge logic; updated copy and added dot legend/tooltip.
+- ackend/tests/test_reports.py: tests for name dedupe across different IDs and exact recent-instance attendance via report UUID.
+- README.md: documented both data sources, dot colors, dedupe rule, and query-param endpoints.
+
+**Validation:**
+- pytest -q: 21 passed; 
+px tsc -b --pretty false: passed.
+- Live: /api/reports/past-meetings?months=4 -> 475 meetings (8 in last 3 days); /api/reports/attendance?meeting_id=7126610805&start_time=2026-12-23T13:35:21Z -> 285 sessions, 118 unique attendees, exact start time; CSV contains no Meeting UUID.
+
+---

@@ -1,0 +1,5 @@
+[8:33 pm, 01/11/2026] Durga R NP: this code is sufficient. zip file has the structure on how the structure will be once you do the python setup and set the virtual env (venv). env file to be used to set the api keys. requirements.txt has the list of packages to be installed
+[8:34 pm, 01/11/2026] Durga R NP: install python and open this in vs code
+[8:35 pm, 01/11/2026] Durga R NP: I made it as webapp so it is interactive. we can make it batch too
+
+

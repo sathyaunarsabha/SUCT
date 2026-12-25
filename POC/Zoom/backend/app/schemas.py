@@ -1,8 +1,4 @@
-<<<<<<< HEAD
 ﻿from __future__ import annotations
-=======
-from __future__ import annotations
->>>>>>> ff9c365fa1d9d8b82fcecb837db066407dfa4b53
 
 from datetime import datetime
 
@@ -43,11 +39,7 @@ class MeetingCreate(BaseModel):
     waiting_room: bool = False
     join_before_host: bool = False
     require_passcode: bool = True
-<<<<<<< HEAD
     passcode: str | None = Field(default=None, min_length=1, max_length=10)
-=======
-    passcode: str | None = Field(default=None, min_length=4, max_length=10)
->>>>>>> ff9c365fa1d9d8b82fcecb837db066407dfa4b53
 
 
 class MeetingUpdate(BaseModel):
@@ -59,11 +51,7 @@ class MeetingUpdate(BaseModel):
     waiting_room: bool | None = None
     join_before_host: bool | None = None
     require_passcode: bool | None = None
-<<<<<<< HEAD
     passcode: str | None = Field(default=None, max_length=10)
-=======
-    passcode: str | None = Field(default=None, min_length=4, max_length=10)
->>>>>>> ff9c365fa1d9d8b82fcecb837db066407dfa4b53
 
 
 class MeetingOut(BaseModel):
@@ -83,13 +71,6 @@ class MeetingOut(BaseModel):
     updated_at: datetime
 
 
-<<<<<<< HEAD
-=======
-class ParticipantAdd(BaseModel):
-    user_ids: list[str] = Field(min_length=1, max_length=100)
-
-
->>>>>>> ff9c365fa1d9d8b82fcecb837db066407dfa4b53
 class ParticipantOut(BaseModel):
     id: str
     user_id: str
@@ -103,13 +84,11 @@ class ParticipantOut(BaseModel):
     created_at: datetime
 
 
-<<<<<<< HEAD
 class ParticipantAdd(BaseModel):
     user_ids: list[str] = Field(min_length=1)
 
 
 class PastMeetingOut(BaseModel):
-    uuid: str | None = None
     id: str
     topic: str
     start_time: str | None = None
@@ -142,7 +121,6 @@ class UniqueAttendeeOut(BaseModel):
 
 class AttendanceReportOut(BaseModel):
     meeting_id: str
-    meeting_uuid: str | None = None
     topic: str | None = None
     start_time: str | None = None
     total_participant_sessions: int
@@ -157,13 +135,10 @@ class ImportErrorItem(BaseModel):
     user_id: str | None = None
 
 
-=======
->>>>>>> ff9c365fa1d9d8b82fcecb837db066407dfa4b53
 class ImportSummary(BaseModel):
     created: int = 0
     updated: int = 0
     skipped: int = 0
-<<<<<<< HEAD
     errors: list[str | ImportErrorItem] = Field(default_factory=list)
 
 
@@ -175,15 +150,6 @@ class HealthOut(BaseModel):
 
     version: str
 
-=======
-    errors: list[str] = Field(default_factory=list)
-
-
-class HealthOut(BaseModel):
-    status: str
-    app: str
-    version: str
->>>>>>> ff9c365fa1d9d8b82fcecb837db066407dfa4b53
     zoom_mock: bool
 
 

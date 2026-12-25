@@ -22,27 +22,36 @@ def list_past_meetings(
 @router.get("/attendance", response_model=AttendanceReportOut)
 def get_attendance_by_query(
     meeting_id: str,
+    fallback_meeting_id: str | None = None,
+    start_time: str | None = None,
     service: ReportsService = Depends(get_reports_service),
 ) -> AttendanceReportOut:
-    report = service.get_attendance_report(meeting_id)
+    report = service.get_attendance_report(
+        meeting_id, fallback_meeting_id=fallback_meeting_id, start_time=start_time
+    )
     return AttendanceReportOut.model_validate(report)
 
 
 @router.get("/past-meetings/{meeting_id:path}/attendance", response_model=AttendanceReportOut)
 def get_past_meeting_attendance(
     meeting_id: str,
+    start_time: str | None = None,
     service: ReportsService = Depends(get_reports_service),
 ) -> AttendanceReportOut:
-    report = service.get_attendance_report(meeting_id)
+    report = service.get_attendance_report(meeting_id, start_time=start_time)
     return AttendanceReportOut.model_validate(report)
 
 
 @router.get("/attendance.csv")
 def download_attendance_csv_by_query(
     meeting_id: str,
+    fallback_meeting_id: str | None = None,
+    start_time: str | None = None,
     service: ReportsService = Depends(get_reports_service),
 ) -> PlainTextResponse:
-    report = service.get_attendance_report(meeting_id)
+    report = service.get_attendance_report(
+        meeting_id, fallback_meeting_id=fallback_meeting_id, start_time=start_time
+    )
     csv_text = service.build_attendance_csv(report)
     safe_id = "".join(ch for ch in str(meeting_id) if ch.isalnum() or ch in ("-", "_")) or "meeting"
     filename = f"attendance-{safe_id}.csv"
@@ -56,9 +65,10 @@ def download_attendance_csv_by_query(
 @router.get("/past-meetings/{meeting_id:path}/attendance.csv")
 def download_past_meeting_attendance_csv(
     meeting_id: str,
+    start_time: str | None = None,
     service: ReportsService = Depends(get_reports_service),
 ) -> PlainTextResponse:
-    report = service.get_attendance_report(meeting_id)
+    report = service.get_attendance_report(meeting_id, start_time=start_time)
     csv_text = service.build_attendance_csv(report)
     safe_id = "".join(ch for ch in str(meeting_id) if ch.isalnum() or ch in ("-", "_")) or "meeting"
     filename = f"attendance-{safe_id}.csv"
