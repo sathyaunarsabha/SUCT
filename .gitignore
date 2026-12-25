@@ -31,6 +31,9 @@
 *.pem
 *.key
 
+# Local SQL dumps that may contain credentials
+**/sus_test_schema.sql
+
 # Local archives / backups
 **/*.7z
 **/*.zip
