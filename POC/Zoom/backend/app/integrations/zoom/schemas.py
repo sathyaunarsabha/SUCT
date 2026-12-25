@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
 
 class MeetingSpec(BaseModel):
@@ -38,9 +38,10 @@ class ZoomMeeting(BaseModel):
 
 
 class ZoomRegistrant(BaseModel):
-    model_config = ConfigDict(extra="ignore")
+    model_config = ConfigDict(extra="ignore", populate_by_name=True)
 
-    registrant_id: str
+    # Zoom GET registrant returns "id" while create returns "registrant_id".
+    registrant_id: str = Field(validation_alias=AliasChoices("registrant_id", "id"))
     join_url: str
     status: str = "approved"
     email: str | None = None

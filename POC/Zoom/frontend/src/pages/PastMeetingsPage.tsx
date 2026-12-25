@@ -29,70 +29,6 @@ function formatDurationSeconds(totalSeconds?: number | null): string {
   return `${rem}s`
 }
 
-type Attendee = {
-  unique_key: string
-  participant_name?: string | null
-  participant_email?: string | null
-  zoom_user_id?: string | null
-  total_duration_seconds: number
-  join_count: number
-  first_join_time?: string | null
-  last_leave_time?: string | null
-}
-
-function mergeAttendeesForDisplay(rows: Attendee[]): Attendee[] {
-  const merged: Attendee[] = []
-  const byKey = new Map<string, number>()
-  const byName = new Map<string, number>()
-  const norm = (v?: string | null) => (v || '').trim().toLowerCase()
-
-  for (const row of rows) {
-    const key = norm(row.unique_key)
-    if (key && byKey.has(key)) {
-      const idx = byKey.get(key)!
-      const t = merged[idx]
-      t.total_duration_seconds += row.total_duration_seconds || 0
-      t.join_count += row.join_count || 0
-      if (!t.participant_name && row.participant_name) t.participant_name = row.participant_name
-      if (!t.participant_email && row.participant_email) t.participant_email = row.participant_email
-      if (!t.zoom_user_id && row.zoom_user_id) t.zoom_user_id = row.zoom_user_id
-      if (!t.first_join_time || (row.first_join_time && row.first_join_time < t.first_join_time)) t.first_join_time = row.first_join_time
-      if (!t.last_leave_time || (row.last_leave_time && row.last_leave_time > t.last_leave_time)) t.last_leave_time = row.last_leave_time
-      continue
-    }
-
-    const name = norm(row.participant_name)
-    const email = norm(row.participant_email)
-    const zid = norm(row.zoom_user_id)
-    if (name && byName.has(name)) {
-      const idx = byName.get(name)!
-      const t = merged[idx]
-      const tEmail = norm(t.participant_email)
-      const tZid = norm(t.zoom_user_id)
-      const conflict = (email && tEmail && email !== tEmail) || (zid && tZid && zid !== tZid)
-      const compatible = !conflict && (!!email || !!zid || (!tEmail && !tZid) || (!email && !zid))
-      if (compatible) {
-        t.total_duration_seconds += row.total_duration_seconds || 0
-        t.join_count += row.join_count || 0
-        if (!t.participant_name && row.participant_name) t.participant_name = row.participant_name
-        if (!t.participant_email && row.participant_email) t.participant_email = row.participant_email
-        if (!t.zoom_user_id && row.zoom_user_id) t.zoom_user_id = row.zoom_user_id
-        if (!t.first_join_time || (row.first_join_time && row.first_join_time < t.first_join_time)) t.first_join_time = row.first_join_time
-        if (!t.last_leave_time || (row.last_leave_time && row.last_leave_time > t.last_leave_time)) t.last_leave_time = row.last_leave_time
-        if (t.unique_key.startsWith('name:') && !row.unique_key.startsWith('name:')) t.unique_key = row.unique_key
-        continue
-      }
-    }
-
-    const copy = { ...row }
-    merged.push(copy)
-    if (key) byKey.set(key, merged.length - 1)
-    if (name && !byName.has(name)) byName.set(name, merged.length - 1)
-  }
-
-  return merged.sort((a, b) => (a.participant_name || '').localeCompare(b.participant_name || '') || (a.participant_email || '').localeCompare(b.participant_email || ''))
-}
-
 function meetingColor(topic: string): string {
   const palette = ['#2d6cdf', '#0f9d7a', '#d97706', '#c0265d', '#7c3aed', '#0891b2', '#4f46e5', '#059669', '#dc2626', '#2563eb']
   let hash = 0
@@ -132,8 +68,8 @@ export function PastMeetingsPage() {
     return filteredMeetings.slice(start, start + pageSize)
   }, [filteredMeetings, safePage])
 
-  const meetingKey = (meeting: { id: string; uuid?: string | null; start_time?: string | null }) =>
-    String(meeting.uuid || `${meeting.id}|${meeting.start_time || ''}`)
+  const meetingKey = (meeting: { id: string; start_time?: string | null }) =>
+    `${meeting.id}|${meeting.start_time || ''}`
 
   useEffect(() => {
     if (!selectedMeetingKey && meetings.length > 0) setSelectedMeetingKey(meetingKey(meetings[0]))
@@ -146,17 +82,18 @@ export function PastMeetingsPage() {
   }, [meetings, selectedMeetingKey])
 
   const selectedMeeting = meetings.find((meeting) => meetingKey(meeting) === selectedMeetingKey) ?? null
-  const selectedMeetingReportId = String(selectedMeeting?.uuid || selectedMeeting?.id || '')
+  const selectedMeetingReportId = String(selectedMeeting?.id || '')
+  const selectedMeetingStartTime = selectedMeeting?.start_time || null
 
   const reportQuery = useQuery({
-    queryKey: ['attendance-report', selectedMeetingReportId],
-    queryFn: () => api.getAttendanceReport(selectedMeetingReportId),
+    queryKey: ['attendance-report', selectedMeetingReportId, selectedMeetingStartTime],
+    queryFn: () => api.getAttendanceReport(selectedMeetingReportId, selectedMeetingStartTime),
     enabled: Boolean(selectedMeetingReportId),
     retry: false,
   })
 
   const report = reportQuery.data
-  const uniqueAttendees = useMemo(() => mergeAttendeesForDisplay((report?.unique_attendees ?? []) as Attendee[]), [report])
+  const uniqueAttendees = report?.unique_attendees ?? []
 
   const recurringCounts = useMemo(() => {
     const counts = new Map<string, number>()
@@ -175,7 +112,7 @@ export function PastMeetingsPage() {
           <h1>Past meetings & attendance</h1>
           <p className="page-subtitle">
             View meetings hosted by the configured Zoom host (last {months} months) and download attendance.
-            Unique attendees are deduped by email, then Zoom user ID, then name.
+            Unique attendees are deduped by participant name.
           </p>
         </div>
         <div className="header-actions">
@@ -217,6 +154,7 @@ export function PastMeetingsPage() {
           <div>
             <h2>Past meetings</h2>
             <p className="muted">Showing meetings from the last {months} months. Select a meeting to load attendance.</p>
+            <p className="muted small">Colored dots mark recurring meeting topics - meetings of the same topic share the same color.</p>
           </div>
           <label className="search-field">
             <span className="search-icon" aria-hidden="true">
@@ -260,10 +198,10 @@ export function PastMeetingsPage() {
                       <tr key={key} className={active ? 'row-active' : ''}>
                         <td>
                           <div className="topic-cell">
-                            {isRecurring ? <span className="recurring-dot" style={{ backgroundColor: color }} title="Recurring meeting series" /> : <span className="recurring-dot placeholder" />}
+                            {isRecurring ? <span className="recurring-dot" style={{ backgroundColor: color }} title={`Recurring topic: ${topic}`} /> : <span className="recurring-dot placeholder" />}
                             <div>
                               <div className="primary-cell">{topic}</div>
-                              <div className="muted small">{meeting.timezone || 'Zoom meeting'}{isRecurring ? ' ? recurring' : ''}</div>
+                              <div className="muted small">{meeting.timezone || 'Zoom meeting'}{isRecurring ? ' · recurring' : ''}</div>
                             </div>
                           </div>
                         </td>
@@ -310,7 +248,7 @@ export function PastMeetingsPage() {
             {selectedMeetingReportId ? (
               <a
                 className={`button secondary ${reportQuery.isLoading || reportQuery.isFetching ? 'disabled' : ''}`}
-                href={api.downloadAttendanceCsvUrl(selectedMeetingReportId)}
+                href={api.downloadAttendanceCsvUrl(selectedMeetingReportId, selectedMeetingStartTime)}
                 onClick={(event) => { if (!selectedMeetingReportId || reportQuery.isLoading || reportQuery.isFetching) event.preventDefault() }}
               >
                 Download CSV
@@ -345,11 +283,17 @@ export function PastMeetingsPage() {
               <div className="report-meta-item"><span className="detail-label">Host</span><span className="detail-value">{selectedMeeting?.host_id || 'Configured host'}</span></div>
             </div>
 
+            {selectedMeeting?.start_time && report.start_time && selectedMeeting.start_time.slice(0, 10) !== report.start_time.slice(0, 10) ? (
+              <p className="muted small" style={{ margin: 0 }}>
+                Recurring meeting: Zoom returns attendance for the most recent instance of this meeting ID ({formatMaybeDate(report.start_time)}).
+              </p>
+            ) : null}
+
             <div>
               <div className="section-header-row">
                 <div>
                   <h3 className="section-title">Unique attendees ({uniqueAttendees.length})</h3>
-                  <p className="muted small">Deduped by email, then Zoom user ID, then name.</p>
+                  <p className="muted small">Deduped by participant name (case-insensitive); raw sessions are listed below.</p>
                 </div>
               </div>
               <div className="table-wrap">
@@ -373,7 +317,6 @@ export function PastMeetingsPage() {
                         <tr key={attendee.unique_key}>
                           <td>
                             <div className="primary-cell">{attendee.participant_name || 'Unknown participant'}</div>
-                            <div className="muted small mono">{attendee.unique_key}</div>
                           </td>
                           <td className="mono small wrap-anywhere">{attendee.participant_email || '-'}</td>
                           <td className="mono small wrap-anywhere">{attendee.zoom_user_id || '-'}</td>
