@@ -52,7 +52,7 @@ const STORAGE_KEY = 'suct-mermaid-studio-v2';
 const MERMAID_RECENT_KEY = 'suct-mermaid-recent-v2';
 const CANVAS_STORAGE_KEY = 'suct-diagram-manager-v2';
 
-const MERMAID_SEED_VERSION = 'suct-mermaid-auth-v51';
+const MERMAID_SEED_VERSION = 'suct-mermaid-reconciled-v59';
 const LEGACY_MERMAID_IDS = new Set([
   'tpl-blackbox',
   'tpl-thulir-seq',

@@ -199,7 +199,7 @@ const FROZEN_IAM_SPECS = [
     story:
       'Keep the SUCT platform lean, clean, and maintainable by a small Trust team—preferring built-in platform features and a single source of truth over custom plugins, redundant sync jobs, and premature enterprise complexity.',
     rules:
-      '- Single Source of Truth: Keycloak owns authentication, sessions, MFA, and all RBAC realm roles (`HEAD_TRUSTEE`, `TRUSTEE`, `SYSTEM_ADMIN`, `FINANCE_ADMIN`, `FINANCE_ASSISTANT`, `MAGARAGAM_MANAGER`, `CONTENT_COMMS`, `AUDITOR`, `MEMBER`, plus 3-tier programme roles `<PROG>_LEAD` / `<PROG>_COORDINATOR` / `<PROG>_STUDENT|_PARTICIPANT` for `THULIR`, `GURUKULAM`, `SPIRITUAL`, `AMUTHA_BHOJANAM`, `KOSALAI`, plus `THULIR_FIELD_VISITOR` under Thulir). MariaDB stores only SUCT business records (`members` + `is_active`/`token_valid_after`), coordinator record assignments, Maker-Checker (`approval_requests`), and `audit_logs`—no duplicate `member_roles` table.\n- Built-In Over Custom: Use Keycloak built-in SMTP, TOTP, recovery codes, and brute-force protection rather than custom Java Email SPIs.\n- No Premature Infrastructure: No Redis in Phase 1; the Python worker shares `app` DB models directly over the Docker network without OAuth2 `client_credentials`.\n- Keep High-ROI Security: Retain OIDC+PKCE, `InMemoryWebStorage` + `auth.suct.in`, `PyJWT[crypto]` + `aud=suct-api`, `0s` `token_valid_after`, `Maker != Checker`, immutable `audit_logs`, and production `AUTH_MOCK_MODE` guard.',
+      '- Single Authoritative Role Store: Maintain ONE writable source of truth for RBAC roles — never two parallel writable role stores. In the current `suct-auth` Phase 1 implementation, that store is MariaDB DB-backed RBAC (`roles`, `permissions`, `role_permissions`, `member_roles` managed via `/auth/roles` and `admin.roles`); if Keycloak is enabled as external IdP, Keycloak realm roles become authoritative instead (mirroring `HEAD_TRUSTEE`, `TRUSTEE`, `SYSTEM_ADMIN`, `FINANCE_ADMIN`, `FINANCE_ASSISTANT`, `MAGARAGAM_MANAGER`, `CONTENT_COMMS`, `AUDITOR`, `MEMBER`, plus 3-tier programme roles `<PROG>_LEAD` / `<PROG>_COORDINATOR` / `<PROG>_STUDENT|_PARTICIPANT` and `THULIR_FIELD_VISITOR`).\n- Built-In Over Custom: Use built-in SMTP, TOTP, recovery codes, and brute-force protection rather than custom Java Email SPIs.\n- No Premature Infrastructure: No Redis required in single-node Phase 1; the Python worker shares `app` DB models directly over the Docker network without OAuth2 `client_credentials`.\n- Keep High-ROI Security: Retain OIDC+PKCE, `InMemoryWebStorage` + `auth.suct.in`, `PyJWT[crypto]` + `aud=suct-api`, `0s` `token_valid_after`, `Maker != Checker`, immutable `audit_logs`, and production `AUTH_MOCK_MODE` guard.',
     assumptions:
       '- SUCT is a single-tenant Trust operated by a small technical team; fewer moving parts directly improves reliability and upgrade safety.',
     acceptanceCriteria: [
@@ -357,7 +357,7 @@ const FROZEN_IAM_SPECS = [
     priority: 'P0 Must',
     status: 'In Review',
     parentId: 'REQ-PLAT-02',
-    dependsOn: ['REQ-PLAT-01', 'REQ-PLAT-02'],
+    dependsOn: ['REQ-PLAT-01'],
     linkedDiagram: 'Core Services vs Shared Services (v2.1)',
     linkedMermaid: 'System Configuration & Notification Templates Schema (ER Diagram)',
     story:
@@ -439,7 +439,7 @@ const FROZEN_IAM_SPECS = [
     priority: 'P0 Must',
     status: 'Implemented',
     parentId: 'REQ-AUTH-01',
-    dependsOn: ['REQ-AUTH-01'],
+    dependsOn: [],
     linkedDiagram: 'Core Services vs Shared Services (v2.1)',
     linkedMermaid: 'Multi-Method Login & Conditional TOTP MFA (Sequence)',
     story:
@@ -480,7 +480,7 @@ const FROZEN_IAM_SPECS = [
     priority: 'P0 Must',
     status: 'Implemented',
     parentId: 'REQ-AUTH-02',
-    dependsOn: ['REQ-AUTH-02'],
+    dependsOn: [],
     linkedDiagram: 'Core Services vs Shared Services (v2.1)',
     linkedMermaid: 'Authentication & Recovery Flow (Sequence)',
     story:
@@ -603,7 +603,7 @@ const FROZEN_IAM_SPECS = [
     priority: 'P0 Must',
     status: 'Implemented',
     parentId: 'REQ-AUTH-02',
-    dependsOn: ['REQ-AUTH-02'],
+    dependsOn: [],
     linkedDiagram: 'Core Services vs Shared Services (v2.1)',
     linkedMermaid: 'Authentication & Recovery Flow (Sequence)',
     story:
@@ -767,7 +767,7 @@ const FROZEN_IAM_SPECS = [
     priority: 'P0 Must',
     status: 'In Review',
     parentId: 'REQ-NOTIF-01',
-    dependsOn: ['REQ-NOTIF-01'],
+    dependsOn: [],
     linkedDiagram: 'Core Services vs Shared Services (v2.1)',
     linkedMermaid: 'Notification Service & Async Worker Flow (Sequence)',
     story:
@@ -980,13 +980,13 @@ const FROZEN_IAM_SPECS = [
     priority: 'P0 Must',
     status: 'In Review',
     parentId: 'REQ-AUTHZ-02',
-    dependsOn: ['REQ-AUTHZ-02'],
+    dependsOn: [],
     linkedDiagram: 'Core Services vs Shared Services (v2.1)',
     linkedMermaid: 'SUCT Roles & Responsibilities',
     story:
       'Define clear, unambiguous Can and Cannot boundaries for every SUCT role so staff, Trustees, volunteers, and members know their exact permissions.',
     rules:
-      '- `HEAD_TRUSTEE` / `TRUSTEE`: CAN read all 14 areas, approve/reject Maker-Checker requests (payouts, POs, enrolments, merges, content, privileged roles), and view `audit_logs`; CANNOT self-approve own Maker requests (`maker_id != checker_id`).\n- `SYSTEM_ADMIN`: CAN manage Keycloak IAM, backups, integrations, initiate staff role grants, and offboard non-privileged staff; CANNOT silently edit financial records, approve payouts, or unilaterally deactivate Trustees.\n- `AUDITOR`: CAN read Financial records, 80G receipts, Certificates, and `audit_logs`; CANNOT create, edit, delete, or approve any record.\n- `FINANCE_ADMIN`: CAN manage donations, verify Eazypay/offline payments, issue 80G receipts, and initiate payouts (Maker); CANNOT self-approve payouts.\n- `FINANCE_ASSISTANT`: CAN enter manual offline receipts (cash/UPI/bank); CANNOT initiate payouts, issue refunds, or edit/delete verified ledger records.\n- `MAGARAGAM_MANAGER`: CAN manage Front Desk visitors/attendance/meals, Rooms/Bookings, Inventory/PO requests (Maker), and Member records/merges (Maker); CANNOT approve payouts or grant privileged roles.\n- `CONTENT_COMMS`: CAN manage digital archive, draft `suct.in` content (Maker), and send approved broadcasts; CANNOT publish without approval or access Finance.\n- `<PROG>_LEAD` (`THULIR`, `GURUKULAM`, `SPIRITUAL`, `AMUTHA_BHOJANAM`, `KOSALAI`): CAN manage all programme applications, assign coordinators, issue programme certificates, and initiate enrolments (Maker; `SPIRITUAL_LEAD` also manages Zoom/YouTube Live); CANNOT self-approve enrolments or access other programmes.\n- `<PROG>_COORDINATOR`: CAN view/update only their assigned students/participants (filtered in MariaDB); CANNOT view unassigned records, other programmes, or financial payouts.\n- `THULIR_FIELD_VISITOR` (Thulir Keycloak Role): CAN view only assigned `FieldVisitScheduled` application(s) via 1-time link and submit evaluation; CANNOT access other applications, admin menus, or expired/post-visit links (`410 Gone`).\n- `<PROG>_STUDENT` / `<PROG>_PARTICIPANT` & `MEMBER`: CAN manage own profile, own donations/80G PDFs, own event/programme portal, and self-deactivate (`REQ-AUTH-13`); CANNOT access staff views or other members.\n- `Volunteer` (`keycloak_sub = NULL`, `is_volunteer = true`): CAN receive WhatsApp/SMS/Email general volunteering task alerts via `NotificationService`; CANNOT log into the portal unless granted a scoped Keycloak role (such as `THULIR_FIELD_VISITOR`).',
+      '- `HEAD_TRUSTEE` / `TRUSTEE`: CAN read all 14 areas, approve/reject Maker-Checker requests (payouts, POs, enrolments, merges, content, privileged roles), and view `audit_logs`; CANNOT self-approve own Maker requests (`maker_id != checker_id`).\n- `SYSTEM_ADMIN`: CAN manage Keycloak IAM, backups, integrations, initiate staff role grants, and offboard non-privileged staff; CANNOT silently edit financial records, approve payouts, or unilaterally deactivate Trustees.\n- `AUDITOR`: CAN read Financial records, 80G receipts, Certificates, and `audit_logs`; CANNOT create, edit, delete, or approve any record.\n- `FINANCE_ADMIN`: CAN manage donations, verify Eazypay/offline payments, issue 80G receipts, and initiate payouts (Maker); CANNOT self-approve payouts.\n- `FINANCE_ASSISTANT`: CAN enter manual offline receipts (cash/UPI/bank); CANNOT initiate payouts, issue refunds, or edit/delete verified ledger records.\n- `MAGARAGAM_MANAGER`: CAN manage Front Desk visitors/attendance/meals, Rooms/Bookings, Inventory/PO requests (Maker), and Member records/merges (Maker); CANNOT approve payouts or grant privileged roles.\n- `CONTENT_COMMS`: CAN manage digital archive, draft `suct.in` content (Maker), and send approved broadcasts; CANNOT publish without approval or access Finance.\n- `<PROG>_LEAD` (`THULIR`, `GURUKULAM`, `SPIRITUAL`, `AMUTHA_BHOJANAM`, `KOSALAI`): CAN manage all programme applications, assign coordinators, issue programme certificates, and initiate enrolments (Maker; `SPIRITUAL_LEAD` also manages Zoom/YouTube Live); CANNOT self-approve enrolments or access other programmes.\n- `<PROG>_COORDINATOR`: CAN view/update only their assigned students/participants (filtered in MariaDB); CANNOT view unassigned records, other programmes, or financial payouts.\n- `THULIR_FIELD_VISITOR` (Thulir Keycloak Role): CAN view only assigned `FieldVisitScheduled` application(s) via 1-time link and submit evaluation; CANNOT access other applications, admin menus, or expired/post-visit links (`410 Gone`).\n- `<PROG>_STUDENT` / `<PROG>_PARTICIPANT` & `MEMBER`: CAN manage own profile, own donations/80G PDFs, and own event/programme portal (account deactivation is admin-only via Governance Console per `REQ-AUTH-13`; self-deactivation is removed); CANNOT access staff views or other members.\n- `Volunteer` (`keycloak_sub = NULL`, `is_volunteer = true`): CAN receive WhatsApp/SMS/Email general volunteering task alerts via `NotificationService`; CANNOT log into the portal unless granted a scoped Keycloak role (such as `THULIR_FIELD_VISITOR`).',
     assumptions:
       '- One human user (`1 Member ID`) may hold multiple Keycloak roles simultaneously while still obeying `maker_id != checker_id` and explicit Cannot guards.',
     acceptanceCriteria: [
@@ -1021,7 +1021,7 @@ const FROZEN_IAM_SPECS = [
     priority: 'P0 Must',
     status: 'In Review',
     parentId: 'REQ-AUTHZ-01',
-    dependsOn: ['REQ-AUTHZ-01'],
+    dependsOn: [],
     linkedDiagram: 'Core Services vs Shared Services (v2.1)',
     linkedMermaid: 'Maker-Checker State & Guard Flow (Sequence)',
     story:
@@ -1109,7 +1109,7 @@ const FROZEN_IAM_SPECS = [
     story:
       'Govern how staff and trustee roles are granted or revoked so no user can self-escalate privileges and privileged role changes require Maker-Checker approval.',
     rules:
-      '- No user may grant or escalate their own role (`target_member_id != actor_member_id`).\n- Assigning or revoking privileged roles (`HEAD_TRUSTEE`, `TRUSTEE`, `FINANCE_ADMIN`, `SYSTEM_ADMIN`, `AUDITOR`) requires Maker-Checker approval.\n- Keycloak is the sole authoritative store for role assignments (`realm_access.roles`); on approval, FastAPI calls Keycloak Admin REST API to assign/remove the realm role, updates `members.token_valid_after = now()` and revokes Keycloak sessions on revocation/narrowing, logs to `audit_logs`, and notifies the affected user (`REQ-NOTIF-04`).',
+      '- No user may grant or escalate their own role (`target_member_id != actor_member_id`).\n- Assigning or revoking privileged roles (`HEAD_TRUSTEE`, `TRUSTEE`, `FINANCE_ADMIN`, `SYSTEM_ADMIN`, `AUDITOR`) requires Maker-Checker approval.\n- One authoritative role store (`REQ-PLAT-02`): on approval, FastAPI updates the single authoritative RBAC store (MariaDB `member_roles` in current `suct-auth`, or Keycloak Admin REST API if Keycloak IdP mode is active), bumps `members.token_valid_after = now()` and revokes active sessions on revocation/narrowing, logs to `audit_logs`, and notifies the affected user (`REQ-NOTIF-04`).',
     assumptions:
       '- Only `SYSTEM_ADMIN` or `HEAD_TRUSTEE` initiates staff role changes, and self-escalation is always forbidden.',
     acceptanceCriteria: [
@@ -1144,7 +1144,7 @@ const FROZEN_IAM_SPECS = [
     priority: 'P0 Must',
     status: 'In Review',
     parentId: 'REQ-AUTHZ-01',
-    dependsOn: ['REQ-AUTHZ-01'],
+    dependsOn: [],
     linkedDiagram: 'Core Services vs Shared Services (v2.1)',
     linkedMermaid: 'Staff Deprovisioning & Zero-Second Revocation (Sequence)',
     story:
@@ -1316,7 +1316,7 @@ const FROZEN_IAM_SPECS = [
     priority: 'P0 Must',
     status: 'Implemented',
     parentId: 'REQ-AUTH-01',
-    dependsOn: ['REQ-AUTH-01', 'REQ-AUTHZ-03'],
+    dependsOn: ['REQ-AUTHZ-03'],
     linkedDiagram: 'Core Services vs Shared Services (v2.1)',
     linkedMermaid: 'First-Login Member ID Linking & Collision Guard (Sequence)',
     story:
@@ -1324,7 +1324,7 @@ const FROZEN_IAM_SPECS = [
     rules:
       '- During `POST /auth/register/verify`, after Phone OTP verification, FastAPI looks up `members` by `primary_phone` and (if provided) by `email`.\n- **Collision guard:** if verified phone and email match two *different* member records, FastAPI blocks auto-linking, creates a `PENDING` `ApprovalRequest` (`domain="member_link"`, `action="resolve_identity_collision"`), notifies checkers, logs `MEMBER_LINK_COLLISION`, and returns HTTP `409`.\n- **Staff guard:** if the matched phone record holds any non-`MEMBER` role, auto-linking is blocked, an `ApprovalRequest` (`verify_staff_first_login`) is raised, `STAFF_LINK_REVIEW_REQUIRED` is logged, and HTTP `409` is returned.\n- If the phone is new but the email already belongs to an existing account, registration returns HTTP `409 account_exists` (`REGISTRATION_BLOCKED_EXISTING_EMAIL`) without exposing a DB error.\n- If cleanly matched to a non-staff offline member without credentials, sets `keycloak_sub` (UUID), `password_hash`, `phone_verified = true`, preserves `member_code`, records `terms_version`/`terms_accepted_at`, and logs `MEMBER_ID_LINKED`.',
     assumptions:
-      '- Every individual in SUCT has a unique mobile number; shared family phone numbers are not used.',
+      '- Every self-login adult Member has a unique nullable `primary_phone`; minors/dependents without personal SIMs link via `guardian_member_id` and share a non-unique `contact_phone` (`REQ-MEM-12`).',
     acceptanceCriteria: [
       {
         given:
@@ -1520,7 +1520,7 @@ const FROZEN_IAM_SPECS = [
     level: 'L2',
     priority: 'P1 Should',
     status: 'Implemented',
-    parentId: 'REQ-AUTH-09',
+    parentId: 'REQ-AUTH-01',
     dependsOn: ['REQ-AUTH-02', 'REQ-AUTH-05', 'REQ-AUTHZ-03'],
     linkedDiagram: 'Core Services vs Shared Services (v2.1)',
     linkedMermaid: 'Authentication & Recovery Flow (Sequence)',
@@ -1558,7 +1558,7 @@ const FROZEN_IAM_SPECS = [
     title: 'Self-Service Email Verification, Profile & Role/Permission Catalog APIs',
     area: '5. Shared Platform Services',
     reqType: 'Functional',
-    level: 'L3',
+    level: 'L2',
     priority: 'P1 Should',
     status: 'Implemented',
     parentId: 'REQ-AUTH-01',
@@ -1605,13 +1605,13 @@ const FROZEN_IAM_SPECS = [
     parentId: null,
     dependsOn: ['REQ-PLAT-02', 'REQ-AUTH-06'],
     linkedDiagram: 'Core Services vs Shared Services (v2.1)',
-    linkedMermaid: 'SUCT Member & Role Lifecycle (BA State Diagram)',
+    linkedMermaid: 'Member Management End-to-End Overview (L1)',
     story:
       'Establish `MEMBERS` as the Single Source of Truth across all 14 Management Areas so every Trustee, Staff member, Donor, Volunteer, Campus Visitor, and Programme Participant shares one unified `member_id` and can hold any combination of roles and activities.',
     rules:
-      '- Universal Person Rule (`1 Human = 1 member_id`): Every individual interacting with SUCT across Trust Governance (`3.1`), Programmes (`3.3`), Financial Management & Donations (`3.7`), Facility/Resource (`3.5`) and Front Desk (`3.6`), and Activity & Event Management (`3.4`) resolves to a single `MEMBERS` row (`SUCT-MEM-YYYY-NNNN`).\n- Composite Multi-Area Participation: One `MEMBERS` record may simultaneously hold multiple Keycloak login roles (`TRUSTEE`, `FINANCE_ADMIN`, `<PROG>_LEAD`, etc.) AND multiple cross-area associations/seva activities without creating duplicate profiles.\n- Pre-Approval Applicant Boundary: Unapproved Thulir applicants remain solely in `THULIR_APPLICATIONS` (`member_id = NULL` unless already a member) until final `Enrolled` (`REQ-THULIR-02`), keeping `MEMBERS` clean of rejected applications.\n- Single Role Store (`REQ-PLAT-02`): Portal login permissions live exclusively in Keycloak `realm_access.roles` via `MEMBERS.keycloak_sub` (no duplicate `member_roles` table in MariaDB).',
+      '- Universal Person Rule (`1 Human = 1 member_id`): Every individual interacting with SUCT across Trust Governance (`3.1`), Programmes (`3.3`), Financial Management & Donations (`3.7`), Facility/Resource (`3.5`) and Front Desk (`3.6`), and Activity & Event Management (`3.4`) resolves to a single `MEMBERS` row (`SUCT-MEM-YYYY-NNNN`).\n- Composite Multi-Area Participation: One `MEMBERS` record may simultaneously hold multiple login roles (`TRUSTEE`, `FINANCE_ADMIN`, `<PROG>_LEAD`, etc.) AND multiple cross-area associations/volunteer activities without creating duplicate profiles.\n- Pre-Approval Applicant Boundary: Unapproved Thulir applicants remain solely in `THULIR_APPLICATIONS` (`member_id = NULL` unless already a member) until final `Accepted` (`REQ-THULIR-02`), keeping `MEMBERS` clean of unaccepted applications.\n- Single Authoritative Role Store (`REQ-PLAT-02`): Portal login permissions live in ONE authoritative store (MariaDB DB-backed RBAC in current `suct-auth`, or Keycloak realm roles when Keycloak IdP mode is active)—never two writable stores in parallel.',
     assumptions:
-      '- Every individual has a unique primary `+91` phone number (`1 phone = 1 Member ID`), and offline walk-ins/donors/volunteers exist in `MEMBERS` with `keycloak_sub = NULL` until their first verified portal login.',
+      '- Login-capable adult members hold a unique nullable `primary_phone` (E.164 `+91`); minors/dependents without personal phones use `is_minor = true`, `guardian_member_id`, and non-unique `contact_phone` (`REQ-MEM-12`). Offline walk-ins/donors/volunteers exist in `MEMBERS` with `keycloak_sub = NULL` until their first verified portal login.',
     acceptanceCriteria: [
       {
         given:
@@ -1619,7 +1619,7 @@ const FROZEN_IAM_SPECS = [
         when:
           'They are later granted `TRUSTEE` or `THULIR_COORDINATOR` in Keycloak and participate in Spiritual events',
         then:
-          'All donations, seva logs, roles, and event attendances link to their single existing `member_id` without creating a second profile'
+          'All donations, volunteer activity logs, roles, and event attendances link to their single existing `member_id` without creating a second profile'
       },
       {
         given:
@@ -1637,26 +1637,26 @@ const FROZEN_IAM_SPECS = [
   },
   {
     id: 'REQ-MEM-02',
-    title: 'Member Relationships, Cross-Area Associations & Seva Tags',
+    title: 'Member Relationships, Cross-Area Associations & Volunteer Tags',
     area: '3.2 People & Relationship Mgmt',
     reqType: 'Functional',
     level: 'L2',
     priority: 'P0 Must',
     status: 'In Review',
     parentId: 'REQ-MEM-01',
-    dependsOn: ['REQ-MEM-01', 'REQ-AUTHZ-02'],
+    dependsOn: ['REQ-AUTHZ-02'],
     linkedDiagram: 'Core Services vs Shared Services (v2.1)',
     linkedMermaid: 'Member, Roles & Cross-Programme Schema (ER Diagram)',
     story:
-      'Model universal Member-to-Member relationships, Member-to-Management-Area composite associations, and non-login volunteering/seva tags in MariaDB so any cross-programme or interpersonal relationship is cleanly tracked.',
+      'Model universal Member-to-Member relationships, Member-to-Management-Area composite associations, and non-login volunteering/support tags in MariaDB so any cross-programme or interpersonal relationship is cleanly tracked.',
     rules:
-      '- Core Schema (3 MariaDB Tables in `3.2`):\n  1. `MEMBERS`: Core identity, contact (`primary_phone`, `alternate_phone`, `email`), `AES-256-GCM` encrypted address, masked Aadhaar (`XXXX-XXXX-1234`) + `aadhaar_hmac` blind index, `is_volunteer`, `communication_preferences`, `is_active`, and `token_valid_after`.\n  2. `MEMBER_RELATIONSHIPS`: Links `member_id` ↔ `related_member_id` with `relationship_type` (`PARENT_OF | CHILD_OF | SPOUSE_OF | SIBLING_OF | GUARDIAN_OF | MENTOR_OF | REFEREE_OF | EMERGENCY_CONTACT`), optional `scope_area` (`TRUST | THULIR | GURUKULAM | KOSALAI | NULL`), `is_active`, and `notes`.\n  3. `MEMBER_ASSOCIATIONS`: Composite link connecting `member_id` to any of the 14 `management_area`s with `association_type` (`TRUSTEE | STAFF | LEAD | COORDINATOR | VOLUNTEER | STUDENT | PARTICIPANT | DONOR | VISITOR | GUEST | MENTOR`), optional `entity_type`/`entity_id`, `is_active`, `started_at`, and `ended_at`.\n  4. `MEMBER_VOLUNTEER_ACTIVITIES`: Non-login seva/volunteering tags (`THULIR_FIELD_VISIT | KOSALAI_SEVA | SPIRITUAL_SEVA | AMUTHA_BHOJANAM_SEVA | GURUKULAM_SUPPORT | EVENT_SUPPORT`) for task routing via `NotificationService`.\n- Cross-Programme FK Integrity: All domain tables (`DONATIONS`, `THULIR_STUDENTS`, `GURUKULAM_ENROLLMENTS`, `SPIRITUAL_PARTICIPATIONS`, `AMUTHA_BHOJANAM_PARTICIPATIONS`, `KOSALAI_SEVA_LOGS`, `MAGARAGAM_VISITS_BOOKINGS`, `APPROVAL_REQUESTS`, `NOTIFICATION_LOGS`, `USER_PUSH_TOKENS`, `AUDIT_LOGS`) reference `MEMBERS.id`.',
+      '- Core Schema (3 MariaDB Tables in `3.2`):\n  1. `MEMBERS`: Core identity, contact (`primary_phone`, `alternate_phone`, `email`), `AES-256-GCM` encrypted address, masked Aadhaar (`XXXX-XXXX-1234`) + `aadhaar_hmac` blind index, `is_volunteer`, `communication_preferences`, `is_active`, and `token_valid_after`.\n  2. `MEMBER_RELATIONSHIPS`: Links `member_id` ↔ `related_member_id` with `relationship_type` (`PARENT_OF | CHILD_OF | SPOUSE_OF | SIBLING_OF | GUARDIAN_OF | MENTOR_OF | REFEREE_OF | EMERGENCY_CONTACT`), optional `scope_area` (`TRUST | THULIR | GURUKULAM | KOSALAI | NULL`), `is_active`, and `notes`.\n  3. `MEMBER_ASSOCIATIONS`: Composite link connecting `member_id` to any of the 14 `management_area`s with `association_type` (`TRUSTEE | STAFF | LEAD | COORDINATOR | VOLUNTEER | STUDENT | PARTICIPANT | DONOR | VISITOR | GUEST | MENTOR`), optional `entity_type`/`entity_id`, `is_active`, `started_at`, and `ended_at`.\n  4. `MEMBER_VOLUNTEER_ACTIVITIES`: Non-login volunteer/support tags (`THULIR_FIELD_VISIT | KOSALAI_VOLUNTEER | SPIRITUAL_VOLUNTEER | AMUTHA_BHOJANAM_VOLUNTEER | GURUKULAM_SUPPORT | EVENT_SUPPORT`) for task routing via `NotificationService`.\n- Cross-Programme FK Integrity: All domain tables (`DONATIONS`, `THULIR_STUDENTS`, `GURUKULAM_ENROLLMENTS`, `SPIRITUAL_PARTICIPATIONS`, `AMUTHA_BHOJANAM_PARTICIPATIONS`, `KOSALAI_VOLUNTEER_LOGS`, `MAGARAGAM_VISITS_BOOKINGS`, `APPROVAL_REQUESTS`, `NOTIFICATION_LOGS`, `USER_PUSH_TOKENS`, `AUDIT_LOGS`) reference `MEMBERS.id`.',
     assumptions:
       '- Member-to-Member links and cross-area associations are not limited to Thulir and apply uniformly across all SUCT programmes and Trust operations.',
     acceptanceCriteria: [
       {
         given:
-          'Member A is a Thulir Alumnus (`THULIR_STUDENTS`), a Donor (`DONATIONS`), and a Kosalai volunteer (`KOSALAI_SEVA`)',
+          'Member A is a Thulir Alumnus (`THULIR_STUDENTS`), a Donor (`DONATIONS`), and a Kosalai volunteer (`KOSALAI_VOLUNTEER`)',
         when:
           'Member A is also linked as `MENTOR_OF` Member B (a new Thulir scholar) and `PARENT_OF` Member C',
         then:
@@ -1685,13 +1685,13 @@ const FROZEN_IAM_SPECS = [
     priority: 'P1 Should',
     status: 'In Review',
     parentId: 'REQ-MEM-02',
-    dependsOn: ['REQ-MEM-02', 'REQ-AUTHZ-03', 'REQ-NOTIF-01'],
+    dependsOn: ['REQ-AUTHZ-03', 'REQ-NOTIF-01'],
     linkedDiagram: 'Core Services vs Shared Services (v2.1)',
-    linkedMermaid: 'Member, Roles & Cross-Programme Schema (ER Diagram)',
+    linkedMermaid: 'Member 360 Projection & Maker-Checker Duplicate Merge (Sequence)',
     story:
       'Provide authorized staff a unified Member 360° profile aggregating cross-area history, relationships, and notifications, plus a Maker-Checker duplicate-member merge workflow when offline records collide.',
     rules:
-      '- Member 360° Read View (`admin.suct.in` / self-view in `portal.suct.in`): Aggregate a single `member_id`’s profile, `MEMBER_ASSOCIATIONS` across all 14 areas, `MEMBER_RELATIONSHIPS`, Donations & 80G receipts, Programme enrolments/seva, Campus visits, and `NOTIFICATION_LOGS` (filtered by caller’s RBAC visibility, e.g., Coordinators see only their assigned programme scope).\n- Maker-Checker Duplicate Merge: When an offline walk-in/cash-donor record collides with an existing `MEMBERS` row (`REQ-AUTH-06`), `MAGARAGAM_MANAGER` (Maker) submits a merge request in `APPROVAL_REQUESTS` (`action_type = MEMBER_MERGE`); `HEAD_TRUSTEE` or `TRUSTEE` (Checker, `maker != checker`) approves.\n- Transactional Re-Pointing: On approval, FastAPI atomically re-points all child FKs (`DONATIONS`, `MEMBER_RELATIONSHIPS`, `MEMBER_ASSOCIATIONS`, `MEMBER_VOLUNTEER_ACTIVITIES`, `NOTIFICATION_LOGS`, programme tables) to the surviving `member_id`, deactivates the merged duplicate, logs `MEMBER_MERGED` to `audit_logs`, and notifies the member.',
+      '- Member 360° Read View (`admin.suct.in` / self-view in `portal.suct.in`): Aggregate a single `member_id`’s profile, `MEMBER_ASSOCIATIONS` across all 14 areas, `MEMBER_RELATIONSHIPS`, Donations & 80G receipts, Programme enrolments/volunteer activities, Event & workshop participations (`3.4`), Campus visits, and `NOTIFICATION_LOGS` / wish history (filtered by caller’s RBAC visibility, e.g., Coordinators see only their assigned programme scope).\n- Maker-Checker Duplicate Merge: When an offline walk-in/cash-donor record collides with an existing `MEMBERS` row (`REQ-AUTH-06`), `MAGARAGAM_MANAGER` (Maker) submits a merge request in `APPROVAL_REQUESTS` (`action_type = MEMBER_MERGE`); `HEAD_TRUSTEE` or `TRUSTEE` (Checker, `maker != checker`) approves.\n- Transactional Re-Pointing: On approval, FastAPI atomically re-points all child FKs (`DONATIONS`, `MEMBER_RELATIONSHIPS`, `MEMBER_ASSOCIATIONS`, `MEMBER_VOLUNTEER_ACTIVITIES`, `NOTIFICATION_LOGS`, programme tables) to the surviving `member_id`, deactivates the merged duplicate, logs `MEMBER_MERGED` to `audit_logs`, and notifies the member.',
     assumptions:
       '- Duplicate member merges are rare exception workflows requiring two-person Trustee oversight to protect financial 80G and audit integrity.',
     acceptanceCriteria: [
@@ -1709,7 +1709,7 @@ const FROZEN_IAM_SPECS = [
         when:
           'FastAPI queries `MEMBERS` and its linked tables',
         then:
-          'The UI renders Donations, Relationships, Seva tags, and Programme participations in one unified timeline without exposing restricted PII to unauthorized roles'
+          'The UI renders Donations, Relationships, Volunteer tags, Event participations, and Programme participations in one unified timeline without exposing restricted PII to unauthorized roles'
       }
     ],
     techNotes:
@@ -1781,7 +1781,7 @@ const FROZEN_IAM_SPECS = [
     story:
       'Define every Keycloak role, non-role participant tag, and cross-cutting governance/finance role involved in the Thulir programme along with their exact responsibilities and boundaries.',
     rules:
-      '- Keycloak Thulir Roles (4 Roles under Thulir):\n  - `THULIR_LEAD`: Full Thulir operations, interview/waitlist decisions, Maker for `Recommended`->`Approved` (`Enrolled`) and `Discontinued`, fee verification, and alumni mentorship matching. Cannot self-approve `Enrolled`/`Discontinued` or disburse payouts. Confirms each Field Visitor holds an active scoped `THULIR_FIELD_VISITOR` account before assignment.\n  - `THULIR_COORDINATOR`: Screening/shortlisting, Field Visit scheduling & `THULIR_FIELD_VISITOR` assignment, proxy entry (`FieldVisited`, colleges/fees/alumni), overdue Termination Review (cancel or escalate), and Thulir operational dashboards. Cannot set `Recommended` or finalize `Enrolled`, and cannot initiate payouts.\n  - `THULIR_FIELD_VISITOR`: Keycloak role under Thulir scoped by FastAPI strictly to assigned `FieldVisitScheduled` application(s) via 1-time link; views single application and submits evaluation (`410 Gone` on submit/stage exit).\n  - `THULIR_STUDENT` (`portal.suct.in`): Unlocked only after the application reaches `Enrolled`; scholar/alumni self-service for colleges, expected/paid fee receipts, status tracking, and alumni employment/location/skills/mentorship updates.\n- Non-Keycloak Participant:\n  - `Applicant` (`suct.in/thulir` & `/thulir/status`): Submits 5-tab wizard + docs + Phone OTP, receives `application_no`, and tracks `In Progress` / `Approved` / `Rejected` via `application_no` + Email/Phone OTP (no Keycloak account or `portal.suct.in` login until `Enrolled`).\n- Cross-Cutting Trust & Finance Roles (`MFA Required`):\n  - `HEAD_TRUSTEE` / `TRUSTEE` (Checker): Final Step-Up MFA approval for `Recommended`->`Approved` (`Enrolled`), `Discontinued`, and fee payouts (`maker_id != checker_id`).\n  - `FINANCE_ADMIN` (Maker): Initiates verified fee payouts (`STUDENT` or `COLLEGE`) and views fund forecasts.\n  - `AUDITOR` (Read-Only): Audits Thulir fee ledger, receipts, and `audit_logs`.\n  - `SYSTEM_ADMIN` (Tech Only): Role provisioning (including scoped `THULIR_FIELD_VISITOR` accounts) and one-time legacy bulk import CLI (`REQ-THULIR-14`); cannot approve scholarships or payouts.',
+      '- Roles under Thulir (4 Roles — simplified `Accepted` / `NotAccepted` / `Withdrawn` flow per `REQ-THULIR-01` & `REQ-THULIR-02`):\n  - `THULIR_LEAD`: Full Thulir operations, screening, field visits, interview/waitlist, final decision (`Accepted` / `NotAccepted` — no separate Trustee recommendation/offer-acceptance step required), fee verification, and alumni mentorship matching. Cannot disburse finance payouts directly. Confirms each Field Visitor holds an active scoped `THULIR_FIELD_VISITOR` account before assignment.\n  - `THULIR_COORDINATOR`: Screening/shortlisting, Field Visit scheduling & `THULIR_FIELD_VISITOR` assignment, proxy entry (`FieldVisited`, colleges/fees/alumni), overdue Termination Review (cancel or escalate), and Thulir operational dashboards.\n  - `THULIR_FIELD_VISITOR`: Scoped strictly to assigned `FieldVisitScheduled` application(s) via 1-time link; views single application and submits evaluation (`410 Gone` on submit/stage exit).\n  - `THULIR_STUDENT` (`portal.suct.in`): Unlocked after `Accepted`; scholar/alumni self-service for colleges, expected/paid fee receipts, `Events & Workshops` participations (`REQ-THULIR-18`), status tracking, and alumni employment/location/skills/mentorship updates.\n- Non-Login Participant:\n  - `Applicant` (`/thulir/apply` & `/thulir/status`): Completes OTP gate + 4-step wizard + docs, receives `application_no` and `trackerToken`, tracks status or withdraws (`Withdrawn`) with no portal login until `Accepted`.\n- Cross-Cutting Trust & Finance Roles (`MFA Required`):\n  - `HEAD_TRUSTEE` / `TRUSTEE` (Checker): Oversight, `Discontinued` reviews, and fee payouts (`maker_id != checker_id`).\n  - `FINANCE_ADMIN` (Maker): Initiates verified fee payouts (`STUDENT` or `COLLEGE`) and views fund forecasts.\n  - `AUDITOR` (Read-Only): Audits Thulir fee ledger, receipts, and `audit_logs`.\n  - `SYSTEM_ADMIN` (Tech Only): Role provisioning (including scoped `THULIR_FIELD_VISITOR` accounts) and one-time legacy bulk import CLI (`REQ-THULIR-14`).',
     assumptions:
       '- Grouping `THULIR_LEAD`, `THULIR_COORDINATOR`, `THULIR_FIELD_VISITOR`, and `THULIR_STUDENT` under Thulir in Keycloak while keeping Applicants on `suct.in/thulir/status` avoids scattering programme permissions into `MEMBER` or creating Keycloak accounts for unapproved applicants.',
     acceptanceCriteria: [
@@ -1865,7 +1865,7 @@ const FROZEN_IAM_SPECS = [
     priority: 'P0 Must',
     status: 'In Review',
     parentId: 'REQ-THULIR-01',
-    dependsOn: ['REQ-PLAT-04', 'REQ-THULIR-01'],
+    dependsOn: ['REQ-PLAT-04'],
     linkedDiagram: 'Core Services vs Shared Services (v2.1)',
     linkedMermaid: 'Thulir & Member Database Schema (ER Diagram)',
     story:
@@ -1914,7 +1914,7 @@ const FROZEN_IAM_SPECS = [
     priority: 'P0 Must',
     status: 'Implemented',
     parentId: 'REQ-THULIR-02',
-    dependsOn: ['REQ-THULIR-02'],
+    dependsOn: [],
     linkedDiagram: 'Core Services vs Shared Services (v2.1)',
     linkedMermaid: 'Thulir Application Process (Recruitment State Flow)',
     story:
@@ -2135,7 +2135,7 @@ const FROZEN_IAM_SPECS = [
     priority: 'P1 Should',
     status: 'In Review',
     parentId: 'REQ-THULIR-02',
-    dependsOn: ['REQ-THULIR-02', 'REQ-THULIR-17'],
+    dependsOn: ['REQ-THULIR-17'],
     linkedDiagram: 'Core Services vs Shared Services (v2.1)',
     linkedMermaid: 'Thulir Application End-to-End Notification Flow (L3 Sequence)',
     story:
@@ -2192,7 +2192,7 @@ const FROZEN_IAM_SPECS = [
     priority: 'P1 Should',
     status: 'In Review',
     parentId: 'REQ-THULIR-02',
-    dependsOn: ['REQ-THULIR-02'],
+    dependsOn: [],
     linkedDiagram: 'Core Services vs Shared Services (v2.1)',
     linkedMermaid: 'Thulir Application Process (Recruitment State Flow)',
     story:
@@ -2233,7 +2233,7 @@ const FROZEN_IAM_SPECS = [
     priority: 'P1 Should',
     status: 'In Review',
     parentId: 'REQ-THULIR-02',
-    dependsOn: ['REQ-THULIR-02', 'REQ-NOTIF-01', 'REQ-NOTIF-02'],
+    dependsOn: ['REQ-NOTIF-01', 'REQ-NOTIF-02'],
     linkedDiagram: 'Core Services vs Shared Services (v2.1)',
     linkedMermaid: 'Thulir Application End-to-End Notification Flow (L3 Sequence)',
     story:
@@ -2296,7 +2296,7 @@ const FROZEN_IAM_SPECS = [
     story:
       'Track enrolled Thulir students across their academic, self-funded, completion, and post-study employment journey while preserving their lifelong Member ID.',
     rules:
-      '- 7 Student Statuses: `Studying`, `Studying (Self-Funded)`, `OnHold`, `Discontinued`, `Completed`, `JobSearch`, `Working`.\n- Only students in `Studying` status are eligible for SUCT tuition/hostel fee payout requests (`THULIR_LEAD` / `FINANCE_ADMIN` Maker → `HEAD_TRUSTEE` Checker).\n- `THULIR_LEAD` (or assigned `THULIR_COORDINATOR`) updates status transitions (`Studying` ↔ `Studying (Self-Funded)` / `OnHold`, `Completed` → `JobSearch` → `Working`, or `Discontinued`) with `audit_logs` entry.\n- Reaching `Completed` or `Working` retains their `MEMBER` portal access so alumni can seamlessly become donors, Volunteers, or Trustees on the same `member_id`.',
+      '- 7 Student Statuses: `Studying`, `Studying (Self-Funded)`, `OnHold`, `Discontinued`, `Completed`, `JobSearch`, `Working`.\n- **Quick Scan Lookup (`REQ-MEM-14`):** Staff open/load any Thulir student record (academic profile, fee payouts, attendance, or `Events & Workshops` tab) directly by scanning their `Member ID` (`SUCT-MEM-*`), QR code, or RFID/NFC card.\n- Only students in `Studying` status are eligible for SUCT tuition/hostel fee payout requests (`THULIR_LEAD` / `FINANCE_ADMIN` Maker → `HEAD_TRUSTEE` Checker).\n- `THULIR_LEAD` (or assigned `THULIR_COORDINATOR`) updates status transitions (`Studying` ↔ `Studying (Self-Funded)` / `OnHold`, `Completed` → `JobSearch` → `Working`, or `Discontinued`) with `audit_logs` entry.\n- Reaching `Completed` or `Working` retains their `MEMBER` portal access so alumni can seamlessly become donors, Volunteers, or Trustees on the same `member_id`.',
     assumptions:
       '- `Working` Thulir alumni remain valuable SUCT community members and future donors/volunteers.\n- At least two distinct accounts (`THULIR_LEAD` Maker and `HEAD_TRUSTEE` / `TRUSTEE` Checker) exist so `Discontinued` approvals never deadlock.',
     acceptanceCriteria: [
@@ -2339,7 +2339,7 @@ const FROZEN_IAM_SPECS = [
     priority: 'P1 Should',
     status: 'In Review',
     parentId: 'REQ-THULIR-02',
-    dependsOn: ['REQ-THULIR-02', 'REQ-THULIR-03'],
+    dependsOn: ['REQ-THULIR-03'],
     linkedDiagram: 'Core Services vs Shared Services (v2.1)',
     linkedMermaid: 'Thulir Application Process (Recruitment State Flow)',
     story:
@@ -2494,7 +2494,7 @@ const FROZEN_IAM_SPECS = [
     priority: 'P1 Should',
     status: 'In Review',
     parentId: 'REQ-THULIR-04',
-    dependsOn: ['REQ-THULIR-04', 'REQ-THULIR-10'],
+    dependsOn: ['REQ-THULIR-10'],
     linkedDiagram: 'Core Services vs Shared Services (v2.1)',
     linkedMermaid: 'Thulir Student, Fee & Alumni Notification Flow (L3 Sequence)',
     story:
@@ -2698,9 +2698,3073 @@ const FROZEN_IAM_SPECS = [
     owner: 'Surya',
     tags: ['Phase 1'],
   },
+  {
+    id: 'REQ-FIN-01',
+    title: 'Donation Collection, Payment Gateway & 80G Receipt Management',
+    area: '3.7 Financial Management',
+    reqType: 'Functional',
+    level: 'L1',
+    priority: 'P0 Must',
+    status: 'Implemented',
+    parentId: '',
+    dependsOn: ['REQ-AUTHZ-02', 'REQ-NOTIF-01'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Finance & Donation End-to-End Overview (L1)',
+    story:
+      'Provide a single, auditable donation and payment-gateway platform covering public online donations (ICICI Eazypay), direct staff offline recording (no approval workflow in Phase 1 — matching legacy operations), atomic 80G/non-80G receipts, timeout reconciliation, donor maintenance, ledger search/export, and manual refund tracking.',
+    rules:
+      '- **No Approval Flow in Phase 1 (Legacy Parity):** Public online donations confirm directly from verified ICICI Eazypay callbacks/verification, and staff offline donation entries record directly as `Success` with immediate receipt issuance. Optional Maker-Checker approval for offline entries is explicitly deferred to a future phase if governance policy requires it.\n- **Exact Money Storage:** Every amount is validated as `Decimal` (2 decimal places max) and persisted as integer paise (`BIGINT`); floating-point storage is prohibited.\n- **Universal Person Rule & Security:** Transactions optionally link to `members.id`; donor ID numbers (`aadhaar`, `driving_license`, `voter_id`) are encrypted with `SecretBox` and returned masked. All mutations and exports write immutable `audit_logs` records.\n- **Environment Kill Switch:** `EAZYPAY_PROVIDER` switches between `dev` (local simulator; refused in production), `live` (ICICI Eazypay), and `disabled`.',
+    assumptions:
+      '- Replaces the legacy PHP `website/paymentgateway/*` and root finance pages (`make-cash-payment.php`, `maintain-payment.php`, `search-payment.php`, `verify-payment.php`) while fixing confirmed security and data-integrity defects.\n- Role access covers `FINANCE_ADMIN` / `FINANCE_ASSISTANT` (`finance.manage`), `HEAD_TRUSTEE` / `TRUSTEE` (`finance.approve` for ledger refunds), and planned read-only `AUDITOR` (`finance.view`).',
+    acceptanceCriteria: [
+      {
+        given: 'An anonymous donor or authorized finance staff member submits a valid donation',
+        when: 'Payment confirmation arrives from ICICI Eazypay (online) or staff submits an offline entry',
+        then: 'The transaction reaches `Success` directly without an approval gate, allocates a sequential receipt number, and queues the receipt email when a usable donor email is present',
+      },
+      {
+        given: 'An unauthenticated user or non-finance `MEMBER` requests `/finance/summary`, `/finance/transactions`, or `/finance/receipts`',
+        when: 'FastAPI evaluates authentication and RBAC',
+        then: 'Unauthenticated calls return HTTP 401 and unauthorized roles return HTTP 403 while public `/donate` endpoints continue working without login',
+      },
+    ],
+    techNotes:
+      'Implemented in `suct-auth/backend/app/finance/` (`models.py`, `schemas.py`, `service.py`, `router.py`, `receipt_pdf.py`, `exports.py`), `app/integrations/eazypay.py`, `app/worker.py`, `suct-auth/frontend/src/features/finance/`, and `src/shared/components/NotificationBell.tsx`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-FIN-02',
+    title: 'Public Online Donation Portal & ICICI Eazypay Checkout',
+    area: '3.7 Financial Management',
+    reqType: 'Functional',
+    level: 'L2',
+    priority: 'P0 Must',
+    status: 'Implemented',
+    parentId: 'REQ-FIN-01',
+    dependsOn: ['REQ-PLAT-02'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Online Donation & ICICI Eazypay Checkout Flow (Sequence)',
+    story:
+      'Allow any public donor on `/donate` (no login required) to split a gift across four trust funds, pay securely through ICICI Eazypay, and land on a privacy-safe `/donate/status` page to view or download their receipt.',
+    rules:
+      '- **Public & Rate-Limited:** `/donate` and `/donate/status` never redirect to `/login` and never attach staff tokens; `POST /finance/donations/initiate` enforces IP rate limiting (`ip_rate_limit_donate_max`).\n- **Legacy Defaults & Modes:** Online form defaults to `need80g = true` and `paymentMode = UPI` across the 5 online modes (`UPI`, `Netbanking`, `Debitcard`, `Creditcard`, `NEFTorRTGS`).\n- **No Orphan Rows:** Gateway redirect URL is constructed via `adapter.initiate()` before inserting the `Initiated` row in `finance_transactions`; misconfigured/disabled providers return HTTP 503 with zero DB writes.\n- **Donor Privacy at Gateway:** Dummy Aadhaar (`111122223333`) and PAN (`AAABB0000C`) are forwarded to ICICI. Donor email is masked via configurable `EAZYPAY_DONOR_EMAIL_OVERRIDE` (default `info@sathyaunarsabha.org`; empty string forwards donor email or `noemail@gmail.com`).\n- **Ticket-Gated Status Page:** Returning `303` redirects carry a scoped 30-minute `finance_donation_status` ticket (and issue a `finance_receipt` ticket for PDF preview/download). Status responses expose zero donor PII (no email, mobile, address, PAN, or ID). Includes View Receipt, Download PDF, a privacy-safe generic receipt-emailed confirmation notice (does not expose `emailSentAt` publicly), clickable `tel:`/`mailto:` trust support links on footer/expired states, and a prefilled `mailto:` support link on waiting/failed/cancelled/timed-out states.',
+    assumptions:
+      '- ICICI merchant enrolment must confirm whether `NEFTorRTGS` is enabled alongside `UPI`, `Netbanking`, `Creditcard`, and `Debitcard`.',
+    acceptanceCriteria: [
+      {
+        given: 'A donor opens `/donate` and submits a valid online donation',
+        when: 'The backend handles `POST /finance/donations/initiate`',
+        then: 'A unique `DON...` reference (<=30 chars) is created, the AES-128-ECB gateway URL is built before DB insert with `EAZYPAY_DONOR_EMAIL_OVERRIDE` encrypted in `optional fields`, and the browser redirects to the gateway (or dev simulator in development)',
+      },
+      {
+        given: 'A donor opens `/donate/status?ref=DON...&ticket=...` after payment',
+        when: 'The status endpoint validates the scoped ticket',
+        then: 'Only non-PII status fields and a fresh `receiptTicket` are returned; missing, expired, wrong-scope, or cross-reference tickets return HTTP 403 `invalid_ticket`',
+      },
+    ],
+    techNotes:
+      'Frontend: `DonatePublic.tsx`, `FinanceForm.tsx`, `validation.ts` (`DEFAULT_ONLINE_DONATION_FORM`). Backend: `create_online_transaction`, `build_status_response`, `get_donor_receipt_pdf`, `eazypay.py`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-FIN-07',
+    title: 'Donation Input Validation Rules (Online Strict vs Offline Optional)',
+    area: '3.7 Financial Management',
+    reqType: 'Functional',
+    level: 'L3',
+    priority: 'P0 Must',
+    status: 'Implemented',
+    parentId: 'REQ-FIN-02',
+    dependsOn: [],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Online Donation & ICICI Eazypay Checkout Flow (Sequence)',
+    story:
+      'Enforce identical client-side and server-side validation rules across online and offline donation forms while fixing all legacy validation defects (`B-01` through `B-09`).',
+    rules:
+      '- **Names:** Online requires `firstName` (`^[A-Za-z ]+$`, max 50) and `lastName` (`^[A-Za-z ]+$`, max 48); offline makes both optional with the same format/length rules when supplied (fixes legacy server max-98 mismatch).\n- **Contact & Text:** Mobile requires `^[6-9][0-9]{9}$` (required online, optional offline; fixes legacy `^[0-9]{10}$`). Email optional (max 50, RFC-like regex; blank stored as SQL `NULL`). Address max 98 (required online). Address and description use compact auto-growing `<textarea rows="1">` (`min-height: 35px; height: auto`, max 98) on `/donate` and `/finance?tab=record`; transaction-detail edit form uses `<textarea rows="2">`.\n- **80G & PAN:** `pan` (`^[A-Z]{5}[0-9]{4}[A-Z]$`, auto-uppercased) is required whenever `need80g` is true, and validated if non-empty even when unchecked.\n- **ID Proof:** Required online, optional offline (`aadhaar` = 12 digits, `driving_license` = `^[A-Za-z0-9 -]{1,18}$`, `voter_id` = `^[A-Za-z0-9 -]{1,10}$`; fixes legacy exact `{18}`/`{10}` UI bug). UI disables `idNumber` until `idCardType` is chosen and clears `idNumber` whenever `idCardType` changes; server requires `idCardType` if `idNumber` is supplied.\n- **Amounts & Modes:** Four fund inputs (`education`, `amuthaBhojanam`, `disasterRelief`, `others`) strip `₹`/commas, reject negative values and >2 decimal places, and enforce `0 < total <= 9999999.00` (fixes legacy `strlen` max-cap bug). Online accepts only 5 online modes (rejecting `Cash` / `DirectAccountTransfer`); offline accepts all 8 modes.\n- **UX Errors:** Invalid submissions preserve all entered values, return structured `422` field error lists, focus the error summary, and disable submit while in flight. Mobile (`<= 760px`) keeps `16px` control typography to prevent iOS Safari zoom and `>= 40px` touch targets on coarse pointers.',
+    assumptions:
+      '- Server-side validation in `service.py` is authoritative even if a client bypasses `validation.ts`.',
+    acceptanceCriteria: [
+      {
+        given: 'An online donation POST supplies `mobile="1234567890"`, `education="-5"`, `education="10.555"`, `education="9999999.01"`, or `paymentMode="Cash"`',
+        when: '`validate_donation(..., online=True)` executes',
+        then: 'The request is rejected with HTTP 422 and specific per-field errors without inserting a database row',
+      },
+      {
+        given: 'A donor selects Aadhaar and enters 12 digits, then changes `idCardType` to Driving License',
+        when: 'The `FinanceForm` change handler runs',
+        then: '`idNumber` is cleared immediately, length/pattern rules switch to DL (`1..18` chars), and clearing `idCardType` disables `idNumber` again',
+      },
+    ],
+    techNotes:
+      'Mirrored in `backend/app/finance/service.py` (`validate_donation`) and `frontend/src/features/finance/validation.ts` (`validateDonationForm`, `clearFieldError`).',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-FIN-08',
+    title: 'ICICI Eazypay Encryption, Callback Signature & Legacy /txreponse.php Compatibility',
+    area: '3.7 Financial Management',
+    reqType: 'Functional',
+    level: 'L3',
+    priority: 'P0 Must',
+    status: 'Implemented',
+    parentId: 'REQ-FIN-02',
+    dependsOn: ['REQ-FIN-07'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'ICICI Eazypay Callback Verification & Fallback Flow (Sequence)',
+    story:
+      'Maintain wire-level compatibility with ICICI Eazypay AES-128-ECB requests, 15-part SHA-512 callbacks, all 109 bank response codes, and the legacy whitelisted `/txreponse.php` return URL while eliminating tampering, overflow, and fee-mismatch failures.',
+    rules:
+      '- **AES-128-ECB Request:** Exact 16-character encryption key, PKCS7 padding, Base64, 12 mandatory + 4 optional pipe-delimited fields (`mandatory fields`, `optional fields`, `returnurl`, `Reference No`, `submerchantid`, `transaction amount`, `paymode`). `pg_transaction_id` stored as `String(64)` (fixes legacy integer overflow).\n- **Constant-Time Signature & Merchant Check:** Compute SHA-512 over the exact 14 callback fields + encryption key and verify with `hmac.compare_digest`. Verify `ID` and `SubMerchantId` match configured merchant credentials; never overwrite DB rows on invalid signature.\n- **Fee-Aware & Non-Success Amount Check:** On `Success` (`E000`, `E006`), `Transaction_Amount` must equal `tx.total_amt` and `Total_Amount` must equal either `tx.total_amt` or `tx.total_amt + service_tax_amt + processing_fee_amt`. On non-`Success` signed callbacks, blank or `"0"`/`"0.00"` amounts are accepted so declined/aborted bank redirects still record and redirect `303`.\n- **Unsigned Non-Success Fallback:** If `RS` is omitted and `Response_Code` is not in `{E000, E006}` on an active online transaction with a live adapter, confirm server-to-server via `EazyPGVerify` (never trusting unsigned fields directly) and redirect `303`.\n- **Catalogue & Legacy Return URL:** Maps all 109 Eazypay codes (`E000`–`E0864`), records accurate status history, replies with `303 See Other` (never cached `301`), and exposes Nginx `location = /txreponse.php` proxying to `http://suct_api/finance/donations/callback` (HTTPS required).',
+    assumptions:
+      '- `EAZYPAY_RETURN_URL` uses `https://` so bank POST callbacks are not downgraded to GET by HTTP-to-HTTPS 301 redirects.',
+    acceptanceCriteria: [
+      {
+        given: 'ICICI posts a signed `E000` callback with `Transaction_Amount="1000.50"`, `Service_Tax_Amount="5.00"`, `Processing_Fee_Amount="15.00"`, and `Total_Amount="1020.50"`',
+        when: '`POST /finance/donations/callback` processes the form payload',
+        then: 'The transaction moves to `Success`, saves fees separately from `total_amt`, issues one receipt, writes `FINANCE_CALLBACK_PROCESSED`, and returns HTTP `303` to `/donate/status`; a wrong total returns HTTP `400 amount_mismatch`',
+      },
+      {
+        given: 'ICICI posts a signed `E007` callback with `"0.00"` amounts, or omits `RS` on `E007` in live mode',
+        when: 'The callback handler runs',
+        then: 'Signed `0.00` marks `Failed` and redirects `303`; unsigned non-success verifies server-to-server via `EazyPGVerify` without trusting the unsigned POST body',
+      },
+    ],
+    techNotes:
+      'Implemented in `backend/app/integrations/eazypay.py`, `backend/app/finance/service.py` (`process_callback`), and `deploy/nginx/default.conf` (`location = /txreponse.php`).',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-FIN-03',
+    title: 'Direct Offline / Manual Donation Entry (No Approval Flow)',
+    area: '3.7 Financial Management',
+    reqType: 'Functional',
+    level: 'L2',
+    priority: 'P0 Must',
+    status: 'Implemented',
+    parentId: 'REQ-FIN-01',
+    dependsOn: ['REQ-AUTHZ-01'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Offline Donation Direct Recording Flow (Sequence)',
+    story:
+      'Enable authorized finance staff (`finance.manage`) to record cash, cheque, direct bank transfer, or externally settled donations directly as received—with no approval queue—and immediately generate and email the receipt, matching legacy operational simplicity.',
+    rules:
+      '- **No Approval Flow (Explicit Decision):** Offline donations record directly to `Success` and issue their receipt immediately without waiting for a second approver. Optional Maker-Checker approval is intentionally disabled/omitted for donations in Phase 1 and deferred to a future phase only if Trust governance requests it.\n- **Legacy Offline Defaults:** Form defaults to `need80g = false` and `paymentMode = Cash`. All donor identity fields are optional, validated whenever provided. All 8 payment modes are supported on the server/UI.\n- **Donor Quick-Scan Prefill (`REQ-MEM-14`):** Staff can scan a donor’s `Member ID`, QR code, or RFID/NFC card to prefill name, mobile, email, encrypted address reference, and PAN/ID-on-file status instantly in `RecordTab` without re-typing or creating duplicates.\n- **Immediate Receipt & Audit:** On save, allocates the next sequential receipt number, computes `eligible_80g` (Cash > ₹2,000 never eligible even with PAN), queues receipt email when a usable donor email is present, and logs `FINANCE_MANUAL_ENTRY` with `actor_member_id` and IP.',
+    assumptions:
+      '- Matches legacy `make-cash-payment.php` / `make-cash-payment-action.php` (confirmed zero approval flow in legacy PHP). `maker_member_id` / `checker_member_id` / `approval_status` columns remain reserved on `finance_transactions` for potential future use.',
+    acceptanceCriteria: [
+      {
+        given: 'A staff member holding `finance.manage` submits a valid Cash donation of ₹1,500 with PAN and `need80g=true`',
+        when: '`POST /finance/transactions/manual-entry` executes',
+        then: 'The row is saved directly as `Success` (no `Pending` approval state), receipt `SUCT/{FY}/{seq}` is issued immediately with `eligible_80g = true`, and `FINANCE_MANUAL_ENTRY` is audited',
+      },
+      {
+        given: 'A staff member submits a Cash donation of ₹2,500 with a valid PAN and `need80g=true`',
+        when: 'The offline entry is recorded',
+        then: 'The donation saves directly as `Success`, a non-80G receipt is issued (`eligible_80g = false`), and the `finance_donation_receipt_non_80g` email template is queued',
+      },
+    ],
+    techNotes:
+      'Implemented in `RecordTab.tsx` (`DEFAULT_OFFLINE_DONATION_FORM`) and `service.py` (`create_manual_entry`). Approval endpoint (`POST /finance/transactions/{id}/approval`) and Maker-Checker UI have been removed from `suct-auth`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-FIN-09',
+    title: 'Offline External Reference, Backdating & Idempotency Rules',
+    area: '3.7 Financial Management',
+    reqType: 'Functional',
+    level: 'L3',
+    priority: 'P0 Must',
+    status: 'Implemented',
+    parentId: 'REQ-FIN-03',
+    dependsOn: ['REQ-FIN-07'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Offline Donation Direct Recording Flow (Sequence)',
+    story:
+      'Support bank UTR / cheque reference numbers and backdated IST transaction dates on offline entries with strict server-side uniqueness and date validation (fixing legacy `B-09`).',
+    rules:
+      '- **External Reference:** Shown in UI for `DirectAccountTransfer` and `Cheque` (optional on API; live remaining-character counter out of 27). When provided, must be 1–27 chars matching `^[A-Za-z0-9._/-]+$` and globally unique across `finance_transactions.reference_no`. Blank auto-generates `SU{yymmddHHMMSS}{hex}`.\n- **Concurrency Safety:** Both the pre-insert lookup and database `UNIQUE` constraint race (`IntegrityError`) return HTTP `422` on field `externalReference` instead of HTTP `500`.\n- **IST Backdating:** Optional `transactionDate` and `transactionTime` inputs parse as IST (`+05:30`) to UTC epoch seconds. Time without date is rejected client-side; future timestamps (`> now + 300s`) or negative epochs are rejected server-side with HTTP `422` (fixing legacy UTC `toISOString()` max-date bug).\n- **Direct Finality:** Records `transaction_date` separately from `created_at` so backdated receipts and search filters reflect the actual payment date.',
+    assumptions:
+      '- Cheque/transfer vouchers are retained offline by Finance staff; this module does not clear bank instruments automatically.',
+    acceptanceCriteria: [
+      {
+        given: 'Staff records two offline `DirectAccountTransfer` entries with the same `externalReference = "UTR1234567890"` (sequentially or concurrently)',
+        when: 'The second request runs `create_manual_entry`',
+        then: 'It is rejected with HTTP 422 on `externalReference` (never HTTP 500) and creates no duplicate receipt',
+      },
+      {
+        given: 'Staff enters a backdated IST payment date `2025-01-01` (or a future date tomorrow in IST)',
+        when: 'The entry is submitted',
+        then: 'The backdated entry saves with `transaction_date` in `2025-01-01` IST while the future date is rejected with HTTP 422 on `transactionDate`',
+      },
+    ],
+    techNotes:
+      'Implemented in `FinanceForm.tsx`, `validation.ts` (`todayIstDateString`, `parseIstDateTimeToEpoch`), `schemas.py` (`ManualEntryIn`), and `service.py` (`create_manual_entry`).',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-FIN-04',
+    title: '80G Eligibility, Receipt Numbering, Half-A4 PDF & Receipt Email',
+    area: '3.7 Financial Management',
+    reqType: 'Functional',
+    level: 'L2',
+    priority: 'P0 Must',
+    status: 'Implemented',
+    parentId: 'REQ-FIN-01',
+    dependsOn: ['REQ-NOTIF-01'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: '80G Receipt Eligibility, PDF & Async Email Flow (Sequence)',
+    story:
+      'Issue exactly one tamper-evident sequential donation receipt per successful payment, accurately classify 80G tax eligibility, render the legacy half-A4 PDF layout safely, and deliver the matching email template asynchronously.',
+    rules:
+      '- **Authoritative 80G Eligibility Rule:** `eligible_80g = (need_80g == true) AND (valid PAN present) AND NOT (payment_mode == "Cash" AND total_amt > 2000.00)`. Both the PDF bullets and email template gate strictly on `receipt.eligible_80g` (fixing legacy `B-26`).\n- **Idempotent Sequential Numbering:** One receipt per `transaction_id` (`UNIQUE`). Numbers allocate atomically per IST Indian financial year (1 Apr – 31 Mar) via `finance_receipt_counters` as `SUCT/{YYYY-YY}/{00001}`.\n- **Legacy Receipt Number Context:** Legacy `sus_test_schema.sql` triggers (`generate_receipt_number_on_insert` / `_on_update`) used `{CH|BT|CQ|PG}{YYYY}{MON}{8-digit}` (`varchar(20)`). Historical imported receipts keep their original legacy numbers intact during migration (`REQ-FIN-12`).\n- **Template Selection:** Eligible donations enqueue `finance_donation_receipt`; non-eligible donations enqueue `finance_donation_receipt_non_80g` (both include `{trust_email}` and `{trust_phone}`). Blank or `noemail@gmail.com` donor emails skip enqueue cleanly (receipt still issued).',
+    assumptions:
+      '- Statutory 80G order text, trust name, PAN, address, phone, email, and logo/signature overrides remain env-configurable (`TRUST_*`), never hardcoded in views.',
+    acceptanceCriteria: [
+      {
+        given: 'Eight concurrent transactions request receipt numbers for the same financial year',
+        when: '`next_receipt_number()` allocates from `finance_receipt_counters`',
+        then: 'All eight receive unique contiguous integers `1..8`, and calling `issue_receipt()` twice for the same transaction returns the original row without incrementing',
+      },
+      {
+        given: 'A donation opts out (`need80g=false`) while providing a valid PAN, or uses Cash > ₹2,000 with PAN',
+        when: 'The receipt PDF and email are generated',
+        then: '`receipt.eligible_80g` is `false`, the PDF displays `"This donation is not eligible for an 80G tax exemption"` without 80G bullets, and `finance_donation_receipt_non_80g` is queued',
+      },
+    ],
+    techNotes:
+      'Implemented in `service.py` (`is_eligible_80g`, `next_receipt_number`, `issue_receipt`, `enqueue_receipt_email`), `receipt_pdf.py`, `notifications/templates.py`, and `notifications/service.py`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-FIN-10',
+    title: 'Receipt PDF Layout, Money Precision & Delivery Tracking',
+    area: '3.7 Financial Management',
+    reqType: 'Functional',
+    level: 'L3',
+    priority: 'P0 Must',
+    status: 'Implemented',
+    parentId: 'REQ-FIN-04',
+    dependsOn: ['REQ-NOTIF-04'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: '80G Receipt Eligibility, PDF & Async Email Flow (Sequence)',
+    story:
+      'Render a dependency-free half-A4 portrait PDF faithful to the legacy TCPDF design with exact `Decimal` amounts, WinAnsi escaping against PDF injection, automatic layout reflow, and accurate email delivery timestamps.',
+    rules:
+      '- **Half-A4 Geometry & Assets:** A4 portrait (`210 x 297 mm`) with content and outer border constrained to the top half (`5–143.5 mm`). Embeds bundled 8-bit RGBA `logo.png` and `sign.png` (SHA-256 identical to legacy) composited over white.\n- **Legacy Display Parity & Fixes:** Omits the PG reference line when `payment_mode == "Cash"`, hides `noemail@gmail.com`, fixes the `eligibile` typo to `eligible` and `.This` spacing, formats timestamps in IST (`F j, Y h:i A`), and renders `Service Tax (Gateway)` / `Processing Fee (Gateway)` rows when > 0 summing into the grand total using `Decimal`.\n- **Reflow & Safety:** Long donor names/addresses/emails wrap cleanly and narrow 80G bullets stay left of the signatory block (`x < 145 mm`). All donor-supplied strings escape PDF literal delimiters (`\\`, `(`, `)`) and transliterate `₹` to `Rs.`.\n- **Delivery-Accurate `email_sent_at`:** `enqueue_receipt_email` and `resend_receipt` leave `receipt.email_sent_at = NULL`. Only `NotificationWorker._mark_donation_receipt_sent()` stamps `email_sent_at = delivered_at` after successful delivery. Attachment metadata stores `transaction_id` only (PDF bytes generated live at delivery).',
+    assumptions:
+      '- Email delivery uses the configured `EMAIL_PROVIDER` (`smtp` in production; `dev` outbox locally).',
+    acceptanceCriteria: [
+      {
+        given: 'A donor supplies `payeeName = "Kavya) Tj ET /F1 20 Tf (Injected"` on a fee-bearing transaction with all 4 funds',
+        when: '`build_donation_receipt_pdf()` renders the PDF',
+        then: 'Special PDF characters are escaped, fee rows appear in the grand total, and all text remains inside the top-half border (`y <= 143.5 mm`) without colliding with the signature block',
+      },
+      {
+        given: 'A receipt email is queued before the worker processes it',
+        when: 'Staff inspects the transaction detail before and after `NotificationWorker.process_once()` succeeds',
+        then: '`receipt.emailSentAt` is `null` while queued and becomes populated only after delivery succeeds',
+      },
+    ],
+    techNotes:
+      'Implemented in `backend/app/finance/receipt_pdf.py` and `backend/app/notifications/service.py` (`_mark_donation_receipt_sent`).',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-FIN-05',
+    title: 'Payment Status State Machine, Timeout Sweep & EazyPGVerify Reconciliation',
+    area: '3.7 Financial Management',
+    reqType: 'Functional',
+    level: 'L2',
+    priority: 'P0 Must',
+    status: 'Implemented',
+    parentId: 'REQ-FIN-01',
+    dependsOn: ['REQ-FIN-04'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Donation Payment Status Lifecycle (State Diagram)',
+    story:
+      'Guarantee monotonic, auditable payment-status transitions across callbacks, scheduled timeout sweeps, and ICICI `EazyPGVerify` reconciliation while allowing late confirmations on timed-out online transactions to recover cleanly.',
+    rules:
+      '- **Explicit Transition Matrix (`ALLOWED_TRANSITIONS`):** `Initiated` -> `{Pending, Success, Completed, Failed, TimedOut, Cancelled, Unknown}`; `Pending` -> `{Success, Completed, Failed, Cancelled, TimedOut}`; `Unknown` -> `{Success, Completed, Failed, Pending}`; `TimedOut` -> `{Pending, Success, Completed}` (recoverable); `Success` -> `{Completed, Refunded}`; `Completed` -> `{Refunded}`; `Failed`, `Cancelled`, `Refunded` are terminal.\n- **Verify Mapping (`EazyPGVerify`):** `rip`/`sip` -> `Success`, `success` -> `Completed`, `notinitiated`/`failed`/`bill expired`/`timeout` -> `Failed`, `challan generated`/`transaction initiated` -> `Initiated`, else `Unknown`. Preserves existing `response_code` (e.g., `E000`) when verify omits it, and persists `ezpaytranid`, `sdt`, `BA`, `PF`, and `TAX`.\n- **No DB Lock During HTTP:** Callbacks and verify/reconcile calls snapshot identifiers and commit/roll back before contacting the bank.\n- **Timeout Separation:** Configurable `FINANCE_TIMEOUT_MINUTES` (default 30 min; legacy `sus_configuration` had 5 min). Offline records are never swept as `TimedOut`.',
+    assumptions:
+      '- Refund status (`Refunded`) updates the ledger only; bank/gateway refunds are performed manually outside the app.',
+    acceptanceCriteria: [
+      {
+        given: 'An online payment has been marked `TimedOut` after 30 minutes',
+        when: 'A late signed `E000` callback or `EazyPGVerify` `success`/`rip` arrives within the recovery window',
+        then: 'The transaction transitions cleanly to `Success` or `Completed` and issues one receipt',
+      },
+      {
+        given: 'A payment is already `Success` (`response_code="E000"`) or terminal `Cancelled`',
+        when: 'Verify returns `Completed` with empty `response_code`, or a delayed `E000` arrives for `Cancelled`',
+        then: '`Success` advances to `Completed` while preserving `"E000"`; `Cancelled` remains terminal with zero receipts issued',
+      },
+    ],
+    techNotes:
+      'Implemented in `backend/app/finance/service.py` (`ALLOWED_TRANSITIONS`, `transition_transaction`, `_apply_verify_result`, `verify_transaction`).',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-FIN-11',
+    title: 'Scheduled Timeout Sweep, Batch Reconciliation & Standalone Reference Lookup',
+    area: '3.7 Financial Management',
+    reqType: 'Functional',
+    level: 'L3',
+    priority: 'P0 Must',
+    status: 'Implemented',
+    parentId: 'REQ-FIN-05',
+    dependsOn: ['REQ-FIN-08'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Donation Reconciliation & Reference Lookup Flow (Sequence)',
+    story:
+      'Run automated timeout sweeps and live `EazyPGVerify` batch reconciliation safely without same-run races, protect against mismatched bank amounts, and expose a staff tool to verify any arbitrary reference number (replacing legacy `verify-payment.php`).',
+    rules:
+      '- **Same-Run Sweep Isolation:** `_sweep_timeouts_ids()` marks stale online rows `TimedOut`, calls `db.flush()` (because sessions use `autoflush=False`), and excludes `timed_out_ids` from the outer candidate query in the same batch. Subsequent runs include `TimedOut` rows created within the last 7 days.\n- **Bank Amount Guard:** Before applying `Success` or `Completed` from `EazyPGVerify`, check bank-reported `amount` against `tx.total_amt` (or fee-inclusive total). Any mismatch logs `FINANCE_VERIFY_AMOUNT_MISMATCH` and refuses to transition.\n- **Worker Topology:** ARQ cron runs `run_finance_reconciliation` every 5 minutes (`worker.py`); single-process deployments run `FinanceReconcileWorker` when `background_workers_in_api=true` (`FINANCE_RECONCILE_INTERVAL_SECONDS=300`). Timeout sweep always runs; bank verification runs only when `EAZYPAY_PROVIDER=live`.\n- **Standalone Reference Lookup:** `POST /finance/transactions/verify-reference` (`finance.manage`, UI in `ReconciliationTab.tsx`) updates and returns existing online ledger rows (`found: true`), returns `400 verify_not_supported` for offline rows, or performs a read-only `EazyPGVerify` + `FINANCE_REFERENCE_VERIFIED` audit for orphan references (`found: false`).',
+    assumptions:
+      '- One failing HTTP call inside `reconcile_batch` increments `errors` and never aborts verification of remaining references.',
+    acceptanceCriteria: [
+      {
+        given: 'An online `Initiated` transaction is older than 30 minutes and `reconcile_batch` runs',
+        when: 'The batch executes with `autoflush=False`',
+        then: 'It sweeps to `TimedOut`, increments `timedOut`, and is not re-verified in the same run',
+      },
+      {
+        given: '`EazyPGVerify` reports `status="success"` with `amount="1.00"` for a `₹1,000.50` donation',
+        when: '`_apply_verify_result()` evaluates the response',
+        then: 'Transition is blocked, `FINANCE_VERIFY_AMOUNT_MISMATCH` is written to `audit_logs`, and no receipt is issued',
+      },
+    ],
+    techNotes:
+      'Implemented in `service.py` (`_sweep_timeouts_ids`, `reconcile_batch`, `verify_reference_number`, `FinanceReconcileWorker`), `worker.py`, `main.py`, and `ReconciliationTab.tsx`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-FIN-06',
+    title: 'Finance Ledger Search, Donor Maintenance, Refunds & Reporting',
+    area: '3.7 Financial Management',
+    reqType: 'Functional',
+    level: 'L2',
+    priority: 'P1 Should',
+    status: 'Implemented',
+    parentId: 'REQ-FIN-01',
+    dependsOn: ['REQ-CMPL-01'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Finance Ledger, Receipt & Audit Schema (ER Diagram)',
+    story:
+      'Give finance staff a searchable ledger with IST date/FY filters, async server-side exports (XLSX/PDF/CSV delivered via the notification bell), inline donor metadata edits and remarks, receipt preview/download/resend, manual ledger refund marking, and immutable audit history.',
+    rules:
+      '- **Console Views:** `/finance` provides Overview KPIs (today, month, IST FY, total, refunded, receipts issued, public donation link, fund split), Transactions ledger, compact Offline Record tab, Receipts (80G) directory, and Reconciliation tab. Top-bar `topActions` hosts Refresh (`overview`) and Open public donation page (`record`), matching Thulir.\n- **Async Server-Side Exports:** Clicking `Export` in `TransactionsTab` opens `ExportTransactionsModal` with 3 format cards (`XLSX`, `PDF` capped at 10 columns, `CSV`), 34 allow-listed fields (10 defaults), and sensitive-data masking checked by default. Jobs queue in `report_export_jobs` (`domain = "finance_transactions"`) on the ARQ `reports` queue (inline `BackgroundTasks` fallback in dev) and deliver via `MemberNotification` / `NotificationBell`.\n- **Detail & Maintenance:** `/finance/transactions/:id` displays donor, masked ID, fund split, gateway charges, receipt SHA-256, inline View/Download PDF, Resend email (disabled for `NULL`/`noemail@gmail.com`), Verify button on all online modes, chronological status/remark timeline, and **Edit donor / Add remark** (`finance.manage`, opened at the top of the detail column and auto-focused).\n- **Manual Refunds:** Only `finance.approve` with fresh step-up re-authentication can mark `Success`/`Completed` rows as `Refunded` (ledger-only flag; bank refund executed manually).\n- **Planned Follow-Up:** Grant read-only `finance.view` permission to `AUDITOR` and replace in-memory `build_summary()` aggregation with SQL `GROUP BY` sums as volume grows.',
+    assumptions:
+      '- Financial rows are never hard-deleted (Income Tax 12AB/80G and DPDP retention).',
+    acceptanceCriteria: [
+      {
+        given: 'A finance manager searches the ledger, queues an async XLSX/PDF/CSV export, views a transaction detail, and records a donor remark or resends a receipt',
+        when: 'Each action completes',
+        then: 'Changes persist in MariaDB, background exports deliver a private download via `NotificationBell` with formulas neutralized and sensitive fields masked by default, and every export/edit/resend writes an immutable `audit_logs` entry',
+      },
+      {
+        given: 'A member holding `finance.approve` clicks Record Refund on a `Completed` transaction',
+        when: 'Fresh step-up authentication succeeds',
+        then: 'Status becomes `Refunded` (terminal), total received excludes it, refunded total includes it, and repeat refund returns HTTP 409',
+      },
+    ],
+    techNotes:
+      'Implemented in `OverviewTab.tsx`, `TransactionsTab.tsx`, `ReceiptsTab.tsx`, `ReconciliationTab.tsx`, `FinanceTransactionDetail.tsx`, `ExportTransactionsModal.tsx`, `financeExport.ts`, `NotificationBell.tsx`, `backend/app/finance/exports.py`, and `service.py`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-FIN-12',
+    title: 'Donor Detail Edit, Encrypted ID Protection, Search Filters & Legacy Migration',
+    area: '3.7 Financial Management',
+    reqType: 'Functional',
+    level: 'L3',
+    priority: 'P1 Should',
+    status: 'Implemented',
+    parentId: 'REQ-FIN-06',
+    dependsOn: ['REQ-FIN-04', 'REQ-FIN-07'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Finance Ledger, Receipt & Audit Schema (ER Diagram)',
+    story:
+      'Replace legacy `maintain-payment.php` and `search-payment.php` safely with parameterized `AND` filters, bug-fixed Indian FY presets, strict donor-edit guards preserving encrypted IDs, and a documented cutover/migration plan from `sus_transaction_details`.',
+    rules:
+      '- **Safe Donor Edits (`PATCH /finance/transactions/{id}`):** Only donor metadata (`payeeName`, `email`, `mobile`, `address`, `description`, `need80g`, `pan`, `idCardType`, `idNumber`) and optional non-blank `remark` (appended to `status_history_json`) are editable; amounts, mode, status, and `reference_no` are immutable. Leaving `idNumber` blank keeps the existing encrypted value; changing `idCardType` to a different non-empty type without a new `idNumber` returns HTTP `422`; clearing `idCardType=""` wipes `id_number_enc` and `id_number_masked`. Updating receipt-visible fields recalculates `receipt.eligible_80g` and `pdf_sha256`. Audit `FINANCE_TRANSACTION_UPDATED` logs changed field names only (no raw PII).\n- **Parameterized Filters & FY Presets:** Filters compose with `AND` (fixing legacy SQLi/`OR` precedence bug `B-20`). Date bounds use `func.coalesce(transaction_date, created_at)` in IST. Includes `unaccounted` filter (missing `id_card_type` or `id_number_masked`) and quick presets (`Today`, `Last 7 days`, `This month`, `Last month`, `This year`, `This FY`, `Last FY` with `m >= 4`, fixing legacy `quarter() == 4` bug `B-21`).\n- **Async Export API & Formula Safety:** `POST /finance/transactions/exports` (`202`), `GET /finance/transactions/exports`, and `GET /finance/transactions/exports/{job_id}/download` persist filter snapshots in `report_export_jobs`, support XLSX/PDF (first 10 columns)/CSV across 34 allow-listed fields with optional masking (default `true`), neutralize spreadsheet formulas (`=`, `+`, `-`, `@`, `\\t`, `\\r`), enforce per-member active-job limits and owner/privileged download checks, and log `dot.case` audit actions (`finance.export.requested`, `finance.export.completed`, `finance.export.downloaded`, `finance.export.failed`). The legacy synchronous `GET /finance/transactions?export=csv` endpoint remains available server-side (`FINANCE_TRANSACTIONS_EXPORTED`).\n- **Legacy Migration & Cutover Checklist (`Phase 2+` follow-up):** One-time import from `sus_transaction_details` (`sus_test_schema.sql`) preserving legacy `sus_pg_receipt_number` values, encrypting `sus_payee_id` into `id_number_enc`, verifying `nginx -t` + `/txreponse.php`, setting live `EAZYPAY_*` / `TRUST_*` / `PUBLIC_DONATE_BASE_URL` / `FINANCE_RECONCILE_INTERVAL_SECONDS` env vars, and executing a ₹1 live ICICI verification.',
+    assumptions:
+      '- Historical receipt import preserves original `sus_pg_receipt_number` values without re-running `finance_receipt_counters`; new receipts continue under `SUCT/{YYYY-YY}/{00001}`. Both `UPPER_SNAKE_CASE` (`FINANCE_*` core ledger) and `dot.case` (`finance.export.*` export jobs, matching Thulir) coexist in `audit_logs`.',
+    acceptanceCriteria: [
+      {
+        given: 'A transaction has an encrypted Aadhaar (`XXXXXXXX7777`) and staff sends `PATCH` with `{"description": "Updated"}`, then `{"idCardType": "voter_id"}`, then `{"idCardType": ""}`',
+        when: '`update_transaction_details()` runs each request',
+        then: 'Blank `idNumber` preserves `XXXXXXXX7777`, switching type without a new `idNumber` returns HTTP 422, and clearing `idCardType=""` wipes both encrypted and masked ID so `unaccounted=true` matches the row',
+      },
+      {
+        given: 'A backdated `2025-01-01` entry exists and staff clicks `This FY` / `Last FY` in April–September, filters `fromDate=2025-01-01&toDate=2025-01-02`, and queues a CSV/XLSX/PDF export',
+        when: '`GET /finance/transactions` and `POST /finance/transactions/exports` execute',
+        then: 'Indian FY boundaries compute correctly using `m >= 4` (Apr 1 – Mar 31 IST), date filtering matches `transaction_date`, `POST /exports` returns `202`, formulas are neutralized, and `finance.export.*` audit entries are written',
+      },
+    ],
+    techNotes:
+      'Implemented in `service.py` (`update_transaction_details`, `_filtered_transactions_stmt`, `export_transactions_csv`), `exports.py`, `router.py`, `worker.py`, `TransactionsTab.tsx` (`computeDatePreset`), `ExportTransactionsModal.tsx`, `financeExport.ts`, and `FinanceTransactionDetail.tsx`. Legacy schema documented in `sus_test_schema.sql`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  // =========================================================================
+  // 3.2 PEOPLE & RELATIONSHIP MANAGEMENT (MEMBER MANAGEMENT) — EXTENDED L2/L3
+  // =========================================================================
+  {
+    id: 'REQ-MEM-04',
+    title: 'Member Directory, Master Intake & Deduplication Engine',
+    area: '3.2 People & Relationship Mgmt',
+    reqType: 'Functional',
+    level: 'L2',
+    priority: 'P0 Must',
+    status: 'In Review',
+    parentId: 'REQ-MEM-01',
+    dependsOn: ['REQ-PLAT-07', 'REQ-AUTHZ-02', 'REQ-CMPL-01'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Member Intake, Deduplication & Registration Flow (Sequence)',
+    story:
+      'Provide one standardized Member intake and master-profile engine serving walk-in reception, self-registration, donations, Thulir/Gurukulam enrolments, and legacy spreadsheet imports—assigning a single `SUCT-MEM-YYYY-NNNN` ID per person without ever creating duplicates.',
+    rules:
+      '- **Unified Member Types (Associations, Not Separate Tables):** Support `Trustee`, `Donor`, `Thulir Student`, `Gurukulam Participant`, `Spiritual Member`, `Volunteer`, `Meditator`, `Coordinator`, `Administrative Staff`, `Supporting Staff`, `Visitor`, `Guest`, and `Alumni` via `MEMBER_ASSOCIATIONS` under one `MEMBERS` row.\n- **Canonical Master Fields (Zoho `Add_Member` + PHP `member_details` Parity):** First/last name, gender, DOB, optional wedding anniversary date, blood group, education qualification, occupation, marital status, E.164 `+91` primary/alternate mobile, optional email (`NULL` when blank), `AES-256-GCM` encrypted residential address (`MASTER_LOCATIONS` Country/State/District/PIN), Aadhaar masked (`XXXX-XXXX-1234`) + `aadhaar_hmac` blind index, referral source & referee, preferred language (`EN | TA`), and optional alumni employment/skills fields.\n- **Offline vs Portal Identity:** Walk-in visitors, cash donors, young children, and legacy imports are saved in `MEMBERS` with `keycloak_sub = NULL` and seamlessly linked to the same `member_id` on their first verified login (`REQ-AUTH-06`).\n- **Dedup Before Create:** Every intake channel runs deterministic matching against `primary_phone`, `email`, and `aadhaar_hmac` before inserting; exact matches reuse the existing `member_id`, while split collisions raise a `PENDING` review in `APPROVAL_REQUESTS` (`REQ-MEM-06`).\n- **Audit & Immutable Identity:** `member_code` (`SUCT-MEM-YYYY-NNNN`) and `unique_uuid` never change after creation; every create/edit writes `MEMBER_CREATED` / `MEMBER_UPDATED` (changed field names only, masked PII) to `audit_logs`.',
+    assumptions:
+      '- Indian `+91` mobile numbers are normalized to E.164 before matching; `utf8mb4` preserves Tamil script names without legacy `latin1` corruption.',
+    acceptanceCriteria: [
+      {
+        given: 'An existing donor with phone `+919876543210` walks into reception or registers for a programme',
+        when: 'Staff or the public form submits the same phone or verified `aadhaar_hmac`',
+        then: 'No second `MEMBERS` row is created; the new role/association is attached to the existing `SUCT-MEM-YYYY-NNNN` ID and audited',
+      },
+      {
+        given: 'A new walk-in visitor has no portal account and omits email',
+        when: 'Reception creates their Member record',
+        then: 'A unique `SUCT-MEM-YYYY-NNNN` is issued with `keycloak_sub = NULL`, `email = NULL`, encrypted address, and `VISITOR` association',
+      },
+    ],
+    techNotes:
+      'Endpoints: `POST /api/v1/members`, `GET /api/v1/members/lookup` (text/name search), `POST /api/v1/members/resolve-scan` (single scan resolver, `REQ-MEM-14`), `PATCH /api/v1/members/{id}`. Schema aligns with `Member Extended Directory, Consent & Smart-Card Schema (ER Diagram)` and replaces legacy `member_details` + Zoho `Add_Member`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-MEM-05',
+    title: 'Multi-Facet Member Search, Masked PII Projection & Async Export',
+    area: '3.2 People & Relationship Mgmt',
+    reqType: 'Functional',
+    level: 'L3',
+    priority: 'P0 Must',
+    status: 'In Review',
+    parentId: 'REQ-MEM-04',
+    dependsOn: ['REQ-AUTHZ-09', 'REQ-NOTIF-01'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Member Extended Directory, Consent & Smart-Card Schema (ER Diagram)',
+    story:
+      'Give authorized staff a fast, parameterized directory search across all SUCT Member records with role-based PII masking and formula-safe asynchronous exports delivered via the notification bell.',
+    rules:
+      '- **Parameterized `AND` Filters:** Search by `member_code`, name (English/Tamil), mobile, email, `association_type`, `management_area`, `programme` (`Thulir`, `Gurukulam`, `Spiritual`, `Amutha Bhojanam`, `Kosalai`), `is_volunteer`, `member_status`, `district`/`state` (`MASTER_LOCATIONS`), birth month (birthday list), and created date range (IST).\n- **Strict RBAC Field Projection:** Only `HEAD_TRUSTEE`, `TRUSTEE`, and explicitly authorized roles see donor totals; only scoped programme staff see programme hardship notes; raw Aadhaar is never returned in list or detail responses (masked last 4 digits only).\n- **Coordinator Scoping:** `<PROG>_COORDINATOR` sees only members linked to their assigned records in that programme—never the full Trust donor/staff directory.\n- **Async Exports (`report_export_jobs`):** Export `XLSX`, `PDF`, or `CSV` (`domain = "members"`) with PII masking enabled by default, allow-listed columns, formula neutralization (`=`, `+`, `-`, `@`, `\\t`, `\\r`), delivery via `NotificationBell`, and immutable `member.export.*` entries in `audit_logs`.',
+    assumptions:
+      '- Directory queries must remain paginated (default 25/page, max 100) and indexed for sub-second response even at 50k+ member records.',
+    acceptanceCriteria: [
+      {
+        given: 'A `THULIR_COORDINATOR` searches the Member directory for a donor not linked to Thulir',
+        when: 'FastAPI evaluates caller role and scope',
+        then: 'The unrelated donor is excluded from results and donor financial totals/Aadhaar are never leaked',
+      },
+      {
+        given: 'A `MAGARAGAM_MANAGER` queues a Member CSV/XLSX export with default settings',
+        when: 'The background worker finishes generating the file',
+        then: 'A download link arrives in `NotificationBell` with phone/email/ID masked by default, formula prefixes neutralized, and `member.export.completed` recorded in `audit_logs`',
+      },
+    ],
+    techNotes:
+      'Endpoints: `GET /api/v1/members`, `POST /api/v1/members/exports`, `GET /api/v1/members/exports/{job_id}/download`. Composite indexes on `(member_status, primary_phone)`, `(res_state, res_district)`, and `member_associations(management_area, association_type, is_active)`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-MEM-06',
+    title: 'Pre-Creation Duplicate Check, Collision Queue & Bulk Spreadsheet Import',
+    area: '3.2 People & Relationship Mgmt',
+    reqType: 'Functional',
+    level: 'L3',
+    priority: 'P0 Must',
+    status: 'In Review',
+    parentId: 'REQ-MEM-04',
+    dependsOn: ['REQ-AUTHZ-03', 'REQ-NOTIF-01'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Legacy Member Bulk Import & Collision Queue Flow (Sequence)',
+    story:
+      'Prevent duplicate member profiles during both daily creation and one-time/periodic Excel or CSV imports of existing Thulir, Gurukulam, Donor, Volunteer, and Staff lists—providing dry-run previews, resumable checkpointing, and a collision review queue.',
+    rules:
+      '- **Deterministic Matching Hierarchy:** (1) Exact `aadhaar_hmac`, (2) Exact normalized `primary_phone`, (3) Exact lowercase `email`, (4) Fuzzy advisory warning (matching `name + dob`) for staff confirmation—never auto-merging fuzzy hits.\n- **Split-Identity Collision Guard:** If `primary_phone` matches Member A and `email` or `aadhaar_hmac` matches Member B, block creation (`HTTP 409`) and insert a `PENDING` `MEMBER_COLLISION` record in `APPROVAL_REQUESTS` for `MAGARAGAM_MANAGER` / `HEAD_TRUSTEE` review.\n- **Bulk Import Pipeline (Replaces Legacy PHP `bulk-upload`):** Support `XLSX`/`CSV` upload with interactive column mapping, `dry_run=true` summary (`New`, `Exact Match`, `Collision`, `Invalid`), async commit (`HTTP 202`, `MEMBER_IMPORT_JOBS`), checkpointed row-by-row processing with resume-on-failure, `is_legacy_import = true` marker, and downloadable summary + error CSV/ZIP delivered via `NotificationBell`.\n- **Zero Silent Overwrites:** Re-importing an existing member never erases verified phones, emails, consents, or active roles; only empty optional fields or missing `MEMBER_ASSOCIATIONS` are enriched unless explicitly flagged by `SYSTEM_ADMIN`.',
+    assumptions:
+      '- Initial migration of legacy spreadsheets receives `HEAD_TRUSTEE` sign-off on the dry-run summary report before committing to production.',
+    acceptanceCriteria: [
+      {
+        given: 'An uploaded XLSX contains 100 new members, 15 exact phone matches, 3 split phone/email collisions, and 2 invalid dates',
+        when: 'Staff runs `dry_run=true` and then commits the import',
+        then: '100 new `MEMBERS` rows are created, 15 existing records gain missing associations without duplication, 3 collisions enter `APPROVAL_REQUESTS`, and the 2 invalid rows are returned in the error CSV',
+      },
+      {
+        given: 'An import worker restarts midway after row 500 of 2,000',
+        when: 'The worker resumes the `MEMBER_IMPORT_JOBS` record',
+        then: 'Processing continues cleanly from `checkpoint_row = 500` without duplicating rows 1–500',
+      },
+    ],
+    techNotes:
+      'Table: `member_import_jobs`. Endpoints: `POST /api/v1/members/imports?dry_run=true|false`, `GET /api/v1/members/imports/{job_id}`. Worker stores checkpoints in MariaDB inside the same row transaction.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-MEM-07',
+    title: 'Member Lifecycle, Routine Birthday, Marriage Anniversary & Milestone Wishes',
+    area: '3.2 People & Relationship Mgmt',
+    reqType: 'Functional',
+    level: 'L2',
+    priority: 'P1 Should',
+    status: 'In Review',
+    parentId: 'REQ-MEM-01',
+    dependsOn: ['REQ-PLAT-07', 'REQ-NOTIF-02', 'REQ-CMPL-01'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Routine Birthday, Marriage Anniversary & Milestone Wishes Flow (Sequence)',
+    story:
+      'Manage every Member’s lifecycle state (`Active`, `Inactive`, `Suspended`, `Deceased`, `Merged`), automated routine wishes (Birthday wishes, Marriage Anniversary wishes, Membership/Volunteer/Alumni anniversaries, festival & Trust-day greetings, and custom recurring occasions), preferred language (`EN | TA`), and granular channel consent.',
+    rules:
+      '- **Unified Status Enum:** `Active`, `Inactive`, `Suspended` (blocks portal login with `0s` `token_valid_after` cutoff), `Deceased` (preserves donations/80G/history permanently; halts all wishes and promotional/event messages immediately), and `Merged` (soft-deactivated pointer via `merged_into_member_id`).\n- **Automated Routine Wishes (`MEMBER_WISH_LOGS`):** Daily scheduler in `Asia/Kolkata` timezone (honoring `notif.quiet_hours`) sends personalized `EN | TA` greetings via `NOTIFICATION_TEMPLATES` for:\n  1. **Birthday Wishes** (`dob`, handling 29 Feb leap-year birthdays on 28 Feb in non-leap years).\n  2. **Marriage Anniversary Wishes** (`wedding_date`, handling 29 Feb on 28 Feb; optionally linking `SPOUSE_OF` records without duplicate double-sends).\n  3. **Membership, Volunteer & Alumni Anniversaries** (`joined_at`, `alumni_since`).\n  4. **Festival, Trust-Day & Custom Recurring Wishes** (e.g., New Year, Pongal, Annual Day, Guru Purnima, Sivaratri greetings configured in `APP_SETTINGS`).\n- **Idempotency & Delivery History:** Unique key `(member_id, occasion_type, occasion_year)` prevents duplicate sends; every wish logs `queued | sent | delivered | failed | skipped_optout` in `MEMBER_WISH_LOGS` and surfaces inside Member 360° and admin wish reports.\n- **Granular Consent Ledger (`MEMBER_CONSENT_LOGS`):** Append-only history for `DPDP_CORE`, `MEDIA`, `WHATSAPP`, `SMS`, `EMAIL`, `BIRTHDAY`, `ANNIVERSARY`, and `ROUTINE_WISHES` opt-in/opt-out with `consent_version` and source channel.\n- **Transactional Security Bypass:** Mandatory security/auth alerts and statutory receipts continue per `REQ-NOTIF-04` even when wish/marketing opt-out is active.',
+    assumptions:
+      '- All routine wish templates are approved once in `NOTIFICATION_TEMPLATES` (`EN | TA`) and run automatically without daily manual triggering.',
+    acceptanceCriteria: [
+      {
+        given: 'An active member has DOB or `wedding_date` matching today, `preferred_language = TA`, and `BIRTHDAY` / `ANNIVERSARY` consent granted',
+        when: 'The daily scheduler runs in `Asia/Kolkata` time',
+        then: 'A Tamil birthday or marriage anniversary wish is queued once per year via their opted-in channels and recorded in `MEMBER_WISH_LOGS` and `NOTIFICATION_LOGS`',
+      },
+      {
+        given: 'A member is marked `Deceased` or withdraws `ANNIVERSARY` / `ROUTINE_WISHES` / `WHATSAPP` consent',
+        when: 'Subsequent wish and broadcast jobs execute',
+        then: 'The opted-out wish channels are suppressed immediately (logged as `skipped_optout`) while historical donations, wish history, and audit logs remain intact',
+      },
+    ],
+    techNotes:
+      'Tables: `member_consent_logs`, `member_wish_logs`. Daily cron worker with leap-year helper, retry policy for transient provider errors, and `SPOUSE_OF` de-duplication option for marriage anniversary wishes.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-MEM-08',
+    title: 'Volunteer Pool, Skills, Activity Assignment & Non-Login Alert Routing',
+    area: '3.2 People & Relationship Mgmt',
+    reqType: 'Functional',
+    level: 'L3',
+    priority: 'P1 Should',
+    status: 'In Review',
+    parentId: 'REQ-MEM-07',
+    dependsOn: ['REQ-AUTHZ-02', 'REQ-AUTHZ-09', 'REQ-NOTIF-01'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Volunteer Pool, Assignment Routing & Status Lifecycle (State Diagram)',
+    story:
+      'Maintain SUCT’s volunteer pool, skills, availability, and volunteer activity assignments on top of `MEMBERS` so non-login volunteers receive timely WhatsApp/SMS/Email alerts and can be temporarily upgraded to scoped roles (such as `THULIR_FIELD_VISITOR`) when needed.',
+    rules:
+      '- **No Separate Volunteer Table:** Every volunteer is a `MEMBERS` record with `is_volunteer = true` plus one or more `MEMBER_VOLUNTEER_ACTIVITIES` rows (`THULIR_FIELD_VISIT`, `KOSALAI_VOLUNTEER`, `SPIRITUAL_VOLUNTEER`, `AMUTHA_BHOJANAM_VOLUNTEER`, `GURUKULAM_SUPPORT`, `EVENT_SUPPORT`), `skills_json`, and `availability_window`.\n- **Donations Kept Strictly Separate:** Volunteering logs never commingle with financial donations (`3.7 Finance`); both simply reference the same `member_id`.\n- **Non-Login Alert Routing:** General volunteers (`keycloak_sub = NULL`) never require a login to receive event-support or shift alerts via `NotificationService`.\n- **Scoped Temp Login Promotion & Handover:** When a volunteer performs an authenticated task (e.g., `THULIR_FIELD_VISITOR`), grant only the scoped role; removing that role preserves their `MEMBER` and `is_volunteer` status while reassigning/expiring open tasks (`REQ-AUTHZ-04`).',
+    assumptions:
+      '- Volunteer availability tags are maintained by coordinators or self-updated by portal-enabled volunteers.',
+    acceptanceCriteria: [
+      {
+        given: 'A member with `keycloak_sub = NULL`, `is_volunteer = true`, and activity `AMUTHA_BHOJANAM_VOLUNTEER` is active',
+        when: 'A coordinator dispatches a weekend volunteer callout for `AMUTHA_BHOJANAM_VOLUNTEER`',
+        then: 'The volunteer receives the alert via WhatsApp/SMS/Email without needing a Keycloak account',
+      },
+      {
+        given: 'A volunteer is temporarily granted `THULIR_FIELD_VISITOR` and later finishes the cycle',
+        when: 'The scoped role is revoked',
+        then: 'Portal staff access ceases immediately (`0s` cutoff), open visit tokens invalidate, and their Member ID, donations, and `is_volunteer` history remain untouched',
+      },
+    ],
+    techNotes:
+      'Endpoints: `GET /api/v1/members/volunteers`, `POST/DELETE /api/v1/members/{id}/volunteer-activities`. Filterable by `activity_code`, `district`, and `skill`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-MEM-09',
+    title: 'Family Tree, Parent-Child Guardian & Team Relationship Graph Rules',
+    area: '3.2 People & Relationship Mgmt',
+    reqType: 'Functional',
+    level: 'L3',
+    priority: 'P0 Must',
+    status: 'In Review',
+    parentId: 'REQ-MEM-02',
+    dependsOn: ['REQ-AUTHZ-02'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Member Relationships, Family Tree & Multi-Role Graph (Flowchart)',
+    story:
+      'Enforce clean graph invariants on `MEMBER_RELATIONSHIPS` so parent/donor-to-child/student links, guardians, spouses, mentors, referees, and coordinator teams stay accurate without ever mixing two humans into one Member profile.',
+    rules:
+      '- **Separate Humans Always:** Parent/Donor and Child/Participant ALWAYS hold distinct `member_id` values connected by `MEMBER_RELATIONSHIPS` (`PARENT_OF` / `CHILD_OF`), even when sharing a household address or guardian contact during minor intake.\n- **Bidirectional Inverse Integrity:** Creating `A PARENT_OF B` automatically ensures inverse `B CHILD_OF A` (likewise `SPOUSE_OF`, `SIBLING_OF`, `GUARDIAN_OF`); ending a link sets `is_active = false` and `ended_at` on both sides while preserving history.\n- **Graph Guards:** Reject self-links (`member_id == related_member_id`), reject duplicate active identical edges, and prevent direct parental/mentorship cycles.\n- **Minor & Primary Guardian Flag:** Support `is_primary_guardian` so Gurukulam/Thulir/Event operational alerts and unexcused-absence notices fan out cleanly to the authorized guardian(s) without overwriting the child’s own profile.',
+    assumptions:
+      '- Relationship links are created during Gurukulam/Thulir intake, manually by authorized coordinators/managers, or via family self-declaration reviewed by staff.',
+    acceptanceCriteria: [
+      {
+        given: 'An existing Donor (`Member A`) enrolls their child (`Member B`) in Gurukulam',
+        when: 'The `PARENT_OF` relationship is recorded with `scope_area = GURUKULAM` and `is_primary_guardian = true`',
+        then: 'Both `A PARENT_OF B` and inverse `B CHILD_OF A` exist with two separate `SUCT-MEM-*` IDs, and Gurukulam notices resolve Member A as guardian',
+      },
+      {
+        given: 'A user attempts to link `Member A` as `PARENT_OF` themselves or insert a duplicate active `MENTOR_OF` edge',
+        when: 'FastAPI validates the relationship write',
+        then: 'The request is rejected with HTTP 422 and zero duplicate or self-referencing rows are stored',
+      },
+    ],
+    techNotes:
+      'Unique partial/active guard on `(member_id, related_member_id, relationship_type, scope_area, is_active)` enforced in service transaction + DB index. Endpoints: `GET/POST/DELETE /api/v1/members/{id}/relationships`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-MEM-10',
+    title: 'Physical Smart Card / RFID Member Card Lifecycle',
+    area: '3.2 People & Relationship Mgmt',
+    reqType: 'Functional',
+    level: 'L2',
+    priority: 'P1 Should',
+    status: 'In Review',
+    parentId: 'REQ-MEM-01',
+    dependsOn: ['REQ-MEM-04', 'REQ-AUTHZ-03'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Member Extended Directory, Consent & Smart-Card Schema (ER Diagram)',
+    story:
+      'Manage physical SUCT smart-card / RFID / NFC UID mappings linked to canonical `member_id` records so cards issued to students, staff, residents, donors, or members power instant lookup across every module (`REQ-MEM-14`) with safe lost-card deactivation and replacement governance.',
+    rules:
+      '- **Optional Per Member (Zero Blocker):** Members without a physical RFID/NFC card continue using digital `SUCT-MEM-YYYY-NNNN` ID, signed `qr_token` QR code, or phone lookup everywhere with zero dependency on physical card issuance.\n- **One Active Card Per Member:** `MEMBER_SMART_CARDS` enforces unique `card_uid` and at most one `Active` card per `member_id`.\n- **Full Lifecycle & History:** Support `Active -> Lost | Replaced | Deactivated` with `issued_by`, `issued_at`, `deactivated_at`, and `deactivated_reason`; deactivated/lost cards are immediately rejected by `REQ-MEM-14` scanners across every module.\n- **Auditability:** Every issue, replacement, and deactivation writes an immutable `SMART_CARD_*` entry to `audit_logs`.',
+    assumptions:
+      '- Works with standard USB-HID keyboard-wedge RFID readers (zero driver setup) and WebNFC-compatible Android tablets.',
+    acceptanceCriteria: [
+      {
+        given: 'A member reports their active RFID card lost',
+        when: 'Authorized staff marks the card `Lost` and issues a replacement card UID',
+        then: 'The old UID is rejected immediately (`HTTP 409 card_deactivated`) in every module scanner, the new UID maps to the same `member_id`, and both events appear in `audit_logs`',
+      },
+      {
+        given: 'A member has not been issued a physical RFID card yet',
+        when: 'Staff scans their digital Member QR code or types their `SUCT-MEM-*` ID in any module',
+        then: 'Their profile loads cleanly via `REQ-MEM-14` with zero dependency on smart-card issuance',
+      },
+    ],
+    techNotes:
+      'Table: `member_smart_cards(id, member_id, card_uid UK, status, deactivated_reason, issued_by, issued_at, deactivated_at)`. Consumed by `REQ-MEM-14` (`POST /api/v1/members/resolve-scan`).',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-MEM-11',
+    title: 'Member Self-Service Profile, Consent Ledger & DPDP Data Rights',
+    area: '3.2 People & Relationship Mgmt',
+    reqType: 'Functional',
+    level: 'L3',
+    priority: 'P1 Should',
+    status: 'In Review',
+    parentId: 'REQ-MEM-07',
+    dependsOn: ['REQ-AUTH-10', 'REQ-AUTH-13', 'REQ-CMPL-01'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Member Extended Directory, Consent & Smart-Card Schema (ER Diagram)',
+    story:
+      'Allow any logged-in member on `portal.suct.in` to view their own unified 360° profile (donations, 80G receipts, certificates, programmes, stays, relationships), update permitted details, manage communication consent, and submit DPDP data requests without risking statutory audit records.',
+    rules:
+      '- **Self-View Boundary:** Logged-in members read ONLY their own `member_id` history across donations (`3.7`), certificates (`3.9`), programmes (`3.3`), visits/stays (`3.6`), and communication logs (`3.12`)—never internal staff remarks or other members’ records.\n- **Editable vs Verified Fields:** Members may edit non-verified fields (address, wedding anniversary date, preferred language, blood group, occupation, alumni skills, `BIRTHDAY` / `ANNIVERSARY` / `ROUTINE_WISHES` / marketing consent); primary phone and email changes MUST flow through Step-Up + OTP verification (`REQ-AUTH-10`).\n- **DPDP Export & Erasure Guard:** Members may download their personal data summary (`JSON`/`PDF`) and submit a data-correction or account-deactivation request ticket for `SYSTEM_ADMIN` review (no self-service deactivation button per `REQ-AUTH-13`); statutory financial/80G records, issued certificates, and `audit_logs` are retained per DPDP & Income Tax obligations and never hard-deleted.\n- **Digital Member Card:** Portal displays the member’s scannable digital `SUCT-MEM-YYYY-NNNN` QR code for Phase 1 reception/event check-in.',
+    assumptions:
+      '- Account closure/deactivation remains governed by `SYSTEM_ADMIN` / `REQ-AUTH-13` policy with clear retention disclosure to the member.',
+    acceptanceCriteria: [
+      {
+        given: 'A logged-in member updates their preferred language to Tamil and withdraws `BIRTHDAY` consent in `portal.suct.in`',
+        when: 'They save profile preferences',
+        then: 'A new immutable row is appended to `MEMBER_CONSENT_LOGS` and future non-mandatory messages honor the updated preference immediately',
+      },
+      {
+        given: 'A member attempts to inspect another member’s 360° timeline or change their primary phone without OTP',
+        when: 'FastAPI processes the request',
+        then: 'Cross-member access returns HTTP 403 and unverified primary contact edits are rejected in favor of the `REQ-AUTH-10` OTP flow',
+      },
+    ],
+    techNotes:
+      'Endpoints: `GET/PATCH /api/v1/members/me`, `GET /api/v1/members/me/360`, `GET/POST /api/v1/members/me/consents`, `POST /api/v1/members/me/data-export`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+
+  // =========================================================================
+  // 3.9 CERTIFICATE & CREDENTIAL MANAGEMENT — FULL L1 / L2 / L3
+  // =========================================================================
+  {
+    id: 'REQ-CERT-01',
+    title: 'Unified Certificate & Credential Lifecycle Management',
+    area: '3.9 Certificate & Credential',
+    reqType: 'Functional',
+    level: 'L1',
+    priority: 'P0 Must',
+    status: 'In Review',
+    parentId: '',
+    dependsOn: ['REQ-PLAT-01', 'REQ-AUTHZ-03', 'REQ-NOTIF-01', 'REQ-MEM-01', 'REQ-CMPL-01'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Certificate & Credential End-to-End Overview (L1)',
+    story:
+      'Provide a single, tamper-evident, auditable Certificate & Credential platform for all SUCT certificate types—Workshop Participation, Gurukulam Completion, Thulir Scholarship Award/Completion, Spiritual Programme Completion, Volunteer Appreciation, Official Letters, and statutory Tax/80G bridge—linking every credential permanently to its recipient `member_id` and source record.',
+    rules:
+      '- **Single Credential Engine:** All programmes (`3.3`), events (`3.4`), volunteer appreciation (`3.2`), and official trust letters use `3.9` instead of building separate ad-hoc PDF generators.\n- **Supported Types:** `WORKSHOP`, `GURUKULAM`, `THULIR`, `SPIRITUAL`, `VOLUNTEER`, `APPRECIATION`, `OFFICIAL`, and `TAX_80G` (bridge to `3.7 Finance`, `REQ-CERT-10`).\n- **End-to-End Integrity:** Every issued certificate carries a unique FY-scoped serial number (`SUCT/CERT/{TYPE}/{YYYY-YY}/{00001}`), signed QR verification token, immutable template snapshot, SHA-256 PDF checksum, private encrypted S3 storage, and permanent `audit_logs` trail.\n- **Zero Silent Edits:** Issued certificates can never be silently edited or deleted—corrections produce a linked replacement (`Superseded` chain) and invalidations require `Revoked` with mandatory reason and Checker approval.\n- **Clear Ownership:** `3.9` owns templates, numbering, PDF rendering, QR verification, and issue history; `3.7 Financial Management` continues to own donation money, 80G eligibility, and receipt counters.',
+    assumptions:
+      '- Statutory donation/tax certificate wording (e.g., Form 10BE / 80G) remains subject to SUCT tax/legal advisor confirmation before locking those templates.',
+    acceptanceCriteria: [
+      {
+        given: 'Any programme or event completes and needs certificates issued to eligible members',
+        when: 'Staff invokes the centralized Certificate Engine with a source record and approved template',
+        then: 'Numbered PDF certificates with QR codes and SHA-256 checksums are generated, stored privately, linked to each `member_id`, and delivered without custom per-module PDF code',
+      },
+      {
+        given: 'An issued certificate contains a spelling error or must be revoked',
+        when: 'Staff triggers re-issue or revocation through the controlled workflow',
+        then: 'The original issued PDF and hash remain preserved, status transitions to `Superseded` or `Revoked`, public QR verification reflects the current truth, and `audit_logs` records the full chain',
+      },
+    ],
+    techNotes:
+      'Target backend module `suct-auth/backend/app/certificates/` (`models.py`, `templates.py`, `numbering.py`, `renderer.py`, `service.py`, `router.py`, `verify_router.py`), worker jobs in `app/worker.py`, frontend in `features/certificates/`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-CERT-02',
+    title: 'Certificate Categories, Versioned Templates & Approval Authority',
+    area: '3.9 Certificate & Credential',
+    reqType: 'Functional',
+    level: 'L2',
+    priority: 'P0 Must',
+    status: 'In Review',
+    parentId: 'REQ-CERT-01',
+    dependsOn: ['REQ-PLAT-07', 'REQ-AUTHZ-02'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Certificates, Templates, Batches & Verification Schema (ER Diagram)',
+    story:
+      'Enable Trust leadership and admins to configure reusable, bilingual (`EN`, `TA`, or `BILINGUAL`) certificate templates per category with authorized signatories, branding assets, and explicit per-type approval authority.',
+    rules:
+      '- **Template Registry (`CERT_TEMPLATES`):** Stores `cert_type`, semver `version`, `language` (`EN | TA | BILINGUAL`), HTML/layout template with `{{placeholders}}`, `required_fields_json`, `approver_role`, `signatory_id`, and `status` (`Draft | PendingApproval | Active | Retired`).\n- **Per-Type Approval Matrix:**\n  - `WORKSHOP` / Event Participation: Coordinator or `<PROG>_LEAD`.\n  - `GURUKULAM` / `THULIR` / `SPIRITUAL` Completion: `<PROG>_LEAD` Maker + `HEAD_TRUSTEE` / `TRUSTEE` Checker (configurable per policy).\n  - `VOLUNTEER` / `APPRECIATION` / `OFFICIAL` / `TAX_80G`: `HEAD_TRUSTEE` or designated `TRUSTEE` Checker with fresh Step-Up MFA.\n- **Immutable Snapshotting:** When a certificate is issued, `template_snapshot_json` freezes the exact wording, signatory name/designation, seal, and layout version so future template edits never alter historical certificates.',
+    assumptions:
+      '- Templates support Tamil/Unicode rendering via embedded Noto Sans Tamil font inside the PDF renderer.',
+    acceptanceCriteria: [
+      {
+        given: 'A `GURUKULAM_LEAD` has issued 50 certificates on template `GURUKULAM v1.0.0`',
+        when: 'Admins later publish `GURUKULAM v2.0.0` with updated wording and a new signatory',
+        then: 'Previously issued certificates still render and verify with their frozen `v1.0.0` snapshot, while new issues use `v2.0.0`',
+      },
+      {
+        given: 'A user attempts to activate an `OFFICIAL` certificate template without `HEAD_TRUSTEE` approval',
+        when: 'FastAPI evaluates `approver_role` policy',
+        then: 'The activation is blocked with HTTP 403 and placed into `PendingApproval` until Checker sign-off',
+      },
+    ],
+    techNotes:
+      'Tables: `cert_templates`, `cert_signatories`. Assets (SUCT logo, seal, watermark, signatory PNGs) stored privately in S3 and fetched by renderer only.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-CERT-03',
+    title: 'Template Versioning, Merge-Field Validation & Signatory Governance',
+    area: '3.9 Certificate & Credential',
+    reqType: 'Functional',
+    level: 'L3',
+    priority: 'P1 Should',
+    status: 'In Review',
+    parentId: 'REQ-CERT-02',
+    dependsOn: ['REQ-AUTHZ-03', 'REQ-PLAT-04'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Certificates, Templates, Batches & Verification Schema (ER Diagram)',
+    story:
+      'Prevent broken, spoofed, or unauthorized certificates by validating every template merge field, sanitizing HTML before PDF rendering, offering sample preview renders, and governing signatory signature images with effective dates.',
+    rules:
+      '- **Strict Placeholder Validation:** Reject template activation if any `{{variable}}` is unknown, misspelled, or missing from `required_fields_json`; escape all dynamic recipient text to prevent HTML/script/SSRF injection during PDF generation.\n- **Sample Preview Before Approval:** Generate a watermarked `SAMPLE — NOT VALID` preview PDF before submitting a template for approval.\n- **Signatory Governance (`CERT_SIGNATORIES`):** Signature PNGs are stored encrypted in private S3 (never publicly URL-accessible), linked to an authorized Trustee/Officer `member_id`, and constrained by `effective_from` / `effective_to` dates and `is_active`.\n- **Retire, Never Delete:** Templates referenced by issued certificates can only be marked `Retired`—never hard-deleted.',
+    assumptions:
+      '- Outgoing PDF renderer blocks external HTTP/file fetches (strict local asset loader only) to eliminate SSRF risks.',
+    acceptanceCriteria: [
+      {
+        given: 'An editor uploads a template containing an unknown placeholder `{{bogus_field}}` or raw `<script>` tag',
+        when: 'They validate or submit the template for approval',
+        then: 'Validation rejects activation with HTTP 422 naming the invalid token and unsafe markup',
+      },
+      {
+        given: 'A Trustee signatory’s `effective_to` date passes or `is_active` is set to `false`',
+        when: 'A new certificate attempts to use a template referencing that expired signatory',
+        then: 'Issuance is blocked with a clear error until an active signatory is assigned, while past certificates issued within the valid window remain unaffected',
+      },
+    ],
+    techNotes:
+      'Use sandboxed Jinja2 `SandboxedEnvironment` with autoescaping enabled + WeasyPrint/ReportLab custom asset resolver restricted to verified local/S3 keys.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-CERT-04',
+    title: 'Eligibility Evaluation, Atomic Numbering & Issuance Workflow',
+    area: '3.9 Certificate & Credential',
+    reqType: 'Functional',
+    level: 'L2',
+    priority: 'P0 Must',
+    status: 'In Review',
+    parentId: 'REQ-CERT-01',
+    dependsOn: ['REQ-CERT-02', 'REQ-AUTHZ-03'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Single & Batch Certificate Issuance Flow (Sequence)',
+    story:
+      'Control single and cohort certificate issuance from draft preparation through eligibility verification, Maker-Checker approval (where required), and atomic gap-safe sequential numbering.',
+    rules:
+      '- **State Machine:** `Draft -> PendingApproval -> Approved -> Rendering -> Issued -> Delivered` (with `Rejected`, `Cancelled`, `RenderFailed`, `Superseded`, and `Revoked`).\n- **Source-Record Linkage & Eligibility:** Every certificate requires a valid `member_id` and source reference (`source_entity_type`, `source_entity_id`). For programme/workshop types, verify minimum attendance % or completion status before allowing submission (exceptions require `HEAD_TRUSTEE` override with mandatory reason).\n- **Atomic Sequential Numbering:** `CERT_NUMBER_COUNTERS` allocates numbers per `(cert_type, financial_year)` inside an atomic DB transaction using `IST` FY (`Apr 1 – Mar 31`), formatted `SUCT/CERT/{TYPE}/{YYYY-YY}/{00001}`.\n- **No Self-Approval:** For types requiring Checker approval, `maker_id != checker_id` and Step-Up MFA (`auth_time <= 300s`) are enforced.\n- **Audit Trail:** Log `CERT_REQUESTED`, `CERT_APPROVED`, `CERT_REJECTED`, `CERT_ISSUED`, and `CERT_OVERRIDDEN` in `audit_logs`.',
+    assumptions:
+      '- Serial numbers are consumed only after approval (not on Draft or Rejected requests) to keep numbering clean and sequential.',
+    acceptanceCriteria: [
+      {
+        given: 'A participant meets the 80% attendance threshold for a Gurukulam cohort and has a valid `member_id`',
+        when: '`GURUKULAM_LEAD` submits and the required Checker approves issuance',
+        then: 'An atomic serial `SUCT/CERT/GURUKULAM/2026-27/00001` is assigned, status enters `Rendering`, and the worker queues PDF generation',
+      },
+      {
+        given: 'Two coordinators simultaneously approve issuance for the same `cert_type` and FY',
+        when: 'Both transactions hit `CERT_NUMBER_COUNTERS`',
+        then: 'Row-level atomic increment assigns strictly distinct sequential serial numbers with zero duplicates or collisions',
+      },
+    ],
+    techNotes:
+      'Tables: `certificates`, `cert_number_counters`. Endpoints: `POST /api/v1/certificates`, `POST /api/v1/certificates/{id}/approve`, `POST /api/v1/certificates/{id}/reject`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-CERT-05',
+    title: 'Async Batch / Cohort Certificate Generation & Idempotency Guards',
+    area: '3.9 Certificate & Credential',
+    reqType: 'Functional',
+    level: 'L3',
+    priority: 'P1 Should',
+    status: 'In Review',
+    parentId: 'REQ-CERT-04',
+    dependsOn: ['REQ-NOTIF-01'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Async Batch Certificate Generation & Idempotency Flow (Sequence)',
+    story:
+      'Allow coordinators and programme leads to generate, approve, and deliver dozens or hundreds of certificates in one background batch job—with idempotency preventing duplicates and partial-failure retries.',
+    rules:
+      '- **Non-Blocking Job API:** `POST /api/v1/certificates/batches` returns `HTTP 202` with `batch_id` and executes on the Python background worker queue.\n- **Idempotency Guard:** Enforce unique active key `(cert_type, source_entity_type, source_entity_id, member_id)` for non-`Superseded`/non-`Revoked`/non-`Cancelled` records; re-running a batch safely skips already-issued recipients (`skipped_count`).\n- **Partial Failure Isolation:** One missing data field or PDF render failure never rolls back valid recipients in the batch; failed items are captured with reason codes in `failed_items_json` and retryable via `POST /batches/{id}/retry-failed`.\n- **Progress & Summary Delivery:** Notify the initiating user in `NotificationBell` with `issued_count`, `skipped_count`, `failed_count`, and optional consolidated ZIP download (authorized role only).',
+    assumptions:
+      '- Typical SUCT cohort/workshop batches range from 20 to 1,000 recipients; worker processes chunks cleanly within memory bounds.',
+    acceptanceCriteria: [
+      {
+        given: 'A workshop has 120 attendees, 10 already received certificates, and 2 have invalid/missing name data',
+        when: 'The lead submits a batch generation job',
+        then: '108 new certificates are issued and delivered, 10 are skipped as duplicates, 2 are logged in `failed_items_json`, and `NotificationBell` shows the summary with retry option',
+      },
+      {
+        given: 'The lead fixes the 2 missing names and clicks Retry Failed',
+        when: 'The retry job runs',
+        then: 'Only the 2 failed records are generated and the 118 previously issued certificates remain untouched',
+      },
+    ],
+    techNotes:
+      'Table: `cert_batch_jobs`. Unique active constraint prevents race-condition duplicate issuance across concurrent workers.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-CERT-06',
+    title: 'PDF Rendering, Tamper-Evident Checksum, Storage & Multi-Channel Delivery',
+    area: '3.9 Certificate & Credential',
+    reqType: 'Functional',
+    level: 'L2',
+    priority: 'P0 Must',
+    status: 'In Review',
+    parentId: 'REQ-CERT-01',
+    dependsOn: ['REQ-CERT-04', 'REQ-PLAT-04', 'REQ-NOTIF-01'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Certificate Issuance, Superseding & Revocation Lifecycle (State Diagram)',
+    story:
+      'Render crisp, printable A4/landscape certificate PDFs asynchronously with embedded QR verification code and SHA-256 tamper checksum, archive them in encrypted private S3, and deliver download links across Email, WhatsApp, SMS, and `portal.suct.in`.',
+    rules:
+      '- **Embedded Security Elements:** Every PDF includes `cert_no`, issue date, authorized signatory image, SUCT seal, and a high-contrast QR code encoding the public verification URL (`/certificates/verify/{verify_token}`).\n- **Tamper-Evident Hash & Storage:** Compute `pdf_sha256` immediately upon rendering, store bytes in private encrypted AWS S3 (`ap-south-1`, AES-256, no public bucket ACL), and persist `pdf_storage_key` + `pdf_sha256`.\n- **Multi-Channel Delivery:** Queue delivery through `NotificationService` honoring member language (`EN | TA`) and channel preferences; stamp `delivered_at` only upon verified delivery; always make the PDF downloadable inside `portal.suct.in` for the recipient `member_id`.\n- **Resend Without Re-Issuing:** Authorized staff or the recipient can trigger a resend of the existing immutable PDF without burning a new serial number or changing `pdf_sha256`.',
+    assumptions:
+      '- High-resolution print PDFs (300 DPI assets, embedded Tamil/English fonts) stay under 2 MB per certificate for smooth WhatsApp/Email delivery.',
+    acceptanceCriteria: [
+      {
+        given: 'An approved certificate moves to `Rendering`',
+        when: 'The PDF worker finishes generating the file',
+        then: 'The PDF contains the serial number and scannable QR code, uploads to private encrypted S3 with a recorded `pdf_sha256`, transitions to `Issued`, and queues Email/WhatsApp delivery',
+      },
+      {
+        given: 'A recipient downloads their certificate from `portal.suct.in` or clicks a resend request',
+        when: 'FastAPI serves the file via authenticated endpoint or short-lived presigned URL',
+        then: 'The exact archived bytes matching `pdf_sha256` are served, no new serial number is generated, and another member cannot access the file (HTTP 403)',
+      },
+    ],
+    techNotes:
+      'Endpoints: `GET /api/v1/certificates/{id}/download`, `POST /api/v1/certificates/{id}/resend`. Uses `NotificationWorker` attachment reference pattern (no large PDF blobs stored in DB).',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-CERT-07',
+    title: 'Public QR / Reference Verification Portal (Zero-PII Leak)',
+    area: '3.9 Certificate & Credential',
+    reqType: 'Functional',
+    level: 'L3',
+    priority: 'P0 Must',
+    status: 'In Review',
+    parentId: 'REQ-CERT-06',
+    dependsOn: ['REQ-PLAT-03'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Public QR Verification & Controlled Re-Issue Flow (Sequence)',
+    story:
+      'Provide a fast, unauthenticated public verification page (`/certificates/verify/{ref}`) so employers, schools, parents, and auditors can scan any SUCT certificate QR code and confirm authenticity without exposing personal data.',
+    rules:
+      '- **Minimal Zero-PII Response:** Return ONLY verification status (`VALID | SUPERSEDED | REVOKED | NOT_FOUND`), certificate title/type, `cert_no`, masked recipient name (e.g., `S**** K****` or policy-approved display name with consent), programme/event title, issue date, issuing authority, and replacement `cert_no` if `SUPERSEDED`. Never return phone, email, address, DOB, Aadhaar, PAN, or donation amounts.\n- **Anti-Enumeration & Rate Limiting:** Enforce IP rate limiting on verification endpoints and use high-entropy signed `verify_token` inside QR codes (plus exact `cert_no` lookup requiring uniform `404` on misses).\n- **Verification Logging:** Record non-PII `CERT_VERIFICATION_LOGS` (certificate ID, hashed IP, outcome, timestamp) for anomaly monitoring.\n- **Clear Status Badges:** Visually distinguish green `VALID`, amber `SUPERSEDED` (with link to replacement), red `REVOKED` (with public reason category & revocation date), and neutral `NOT FOUND`.',
+    assumptions:
+      '- Public verification requires no Keycloak login and works smoothly on mobile phone camera browsers.',
+    acceptanceCriteria: [
+      {
+        given: 'An external verifier scans the QR code on an issued Gurukulam completion certificate',
+        when: 'Their mobile browser opens `/certificates/verify/{verify_token}`',
+        then: 'The page displays `VALID`, certificate title, masked recipient name, cohort/event, issue date, and issuing authority with zero phone/email/address/amount exposure',
+      },
+      {
+        given: 'A revoked or superseded certificate QR code is scanned',
+        when: 'The verification endpoint resolves the record',
+        then: 'It clearly displays `REVOKED` (with reason code and date) or `SUPERSEDED` (pointing to the replacement serial) and logs the verification event',
+      },
+    ],
+    techNotes:
+      'Table: `cert_verification_logs`. Public route: `GET /api/v1/certificates/verify/{ref}` with IP sliding-window limiter; React route `/certificates/verify/:ref` bypassing auth gate.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-CERT-08',
+    title: 'Controlled Re-Issue, Correction, Revocation & Audit Retention',
+    area: '3.9 Certificate & Credential',
+    reqType: 'Functional',
+    level: 'L2',
+    priority: 'P0 Must',
+    status: 'In Review',
+    parentId: 'REQ-CERT-01',
+    dependsOn: ['REQ-CERT-04', 'REQ-AUTHZ-03', 'REQ-AUTH-12'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Public QR Verification & Controlled Re-Issue Flow (Sequence)',
+    story:
+      'Govern post-issue corrections and revocations through strict Maker-Checker control so mistakes can be fixed transparently while preventing unauthorized tampering or erasure of credential history.',
+    rules:
+      '- **No In-Place Overwrites:** Once status reaches `Issued` or `Delivered`, recipient name, programme title, date, serial number, signatory, and `pdf_sha256` are permanently immutable.\n- **Controlled Re-Issue:** Corrections (e.g., typo in recipient name, corrected event date) create a brand-new certificate row with a new serial number, `replaces_cert_id = old.id`, and mandatory `revoke_or_reissue_reason`; old certificate transitions to `Superseded`.\n- **Controlled Revocation:** Invalidating an erroneously or fraudulently issued certificate transitions it to `Revoked` with mandatory reason code and explanatory note.\n- **Checker + Step-Up Guard:** Re-issue or revocation of `GURUKULAM`, `THULIR`, `SPIRITUAL`, `OFFICIAL`, `APPRECIATION`, or `TAX_80G` certificates requires Maker-Checker (`maker_id != checker_id`) plus fresh Step-Up MFA (`auth_time <= 300s`).\n- **Permanent Retention:** Original S3 objects, hashes, approval IDs, and `audit_logs` are retained permanently (never hard-deleted).',
+    assumptions:
+      '- Duplicate delivery requests (lost email/WhatsApp) use `resend` (`REQ-CERT-06`) rather than re-issue.',
+    acceptanceCriteria: [
+      {
+        given: 'A `GURUKULAM_LEAD` discovers a misspelled student name on an issued completion certificate',
+        when: 'They initiate a re-issue request with reason and `HEAD_TRUSTEE` approves with Step-Up MFA',
+        then: 'A new certificate with a new serial and `replaces_cert_id` is issued, the old certificate moves to `Superseded`, and both remain permanently archived in `audit_logs`',
+      },
+      {
+        given: 'The same user who initiated a revocation attempts to approve it',
+        when: 'FastAPI evaluates Maker-Checker rules',
+        then: 'Self-approval is rejected with HTTP 403 and the certificate remains unchanged',
+      },
+    ],
+    techNotes:
+      'Endpoints: `POST /api/v1/certificates/{id}/reissue`, `POST /api/v1/certificates/{id}/revoke`. Uses shared `approval_requests` (`domain = "CERTIFICATE"`).',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-CERT-09',
+    title: 'Re-Issue Watermarking, Superseded Chain & Replacement Notification',
+    area: '3.9 Certificate & Credential',
+    reqType: 'Functional',
+    level: 'L3',
+    priority: 'P1 Should',
+    status: 'In Review',
+    parentId: 'REQ-CERT-08',
+    dependsOn: ['REQ-CERT-06', 'REQ-CERT-07', 'REQ-NOTIF-01'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Public QR Verification & Controlled Re-Issue Flow (Sequence)',
+    story:
+      'Ensure recipients, staff, and external verifiers immediately see when a certificate has been replaced or revoked by preserving the full replacement chain, flagging old PDFs visually, and delivering updated notices automatically.',
+    rules:
+      '- **Chain Traversal:** Staff detail view and audit exports display the complete `original -> superseded -> latest valid` lineage using `replaces_cert_id`.\n- **Non-Destructive Watermarking:** Preserve the original archived PDF untouched for `pdf_sha256` evidence; generate a separate watermarked download copy (`SUPERSEDED` or `REVOKED`) when old records are viewed or downloaded from the portal/admin UI.\n- **Replacement/Revocation Notice:** Automatically queue an `EN | TA` notice via `NotificationService` informing the recipient that their prior certificate number was superseded (attaching the new download link) or revoked (with contact desk instructions).\n- **Live Portal Update:** Inside `portal.suct.in`, mark old certificates with status pill `Superseded` / `Revoked` while highlighting the latest valid certificate on top.',
+    assumptions:
+      '- Watermarked copies are cached under a separate S3 derivative key so the original checksum never changes.',
+    acceptanceCriteria: [
+      {
+        given: 'Certificate `CERT-001` is replaced by `CERT-002` after Checker approval',
+        when: 'The recipient opens `portal.suct.in` and downloads `CERT-001`',
+        then: 'They see `CERT-002` highlighted as `VALID`, `CERT-001` marked `Superseded` with a watermarked derivative copy, and receive an automatic replacement notification',
+      },
+      {
+        given: 'An auditor verifies the original archived PDF checksum for `CERT-001`',
+        when: 'The backend reads the original S3 object key',
+        then: 'The bytes match the original immutable `pdf_sha256` recorded at initial issuance',
+      },
+    ],
+    techNotes:
+      'Derivative S3 key pattern: `certificates/watermarked/{cert_id}_{status}.pdf`. Templates: `cert_superseded`, `cert_revoked` in `NOTIFICATION_TEMPLATES`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-CERT-10',
+    title: 'Statutory 80G & Donation Certificate Bridge (Pending Advisor Sign-Off)',
+    area: '3.9 Certificate & Credential',
+    reqType: 'Constraint',
+    level: 'L2',
+    priority: 'P1 Should',
+    status: 'Draft',
+    parentId: 'REQ-CERT-01',
+    dependsOn: ['REQ-FIN-04', 'REQ-CERT-02', 'REQ-CERT-07'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Certificate & Credential End-to-End Overview (L1)',
+    story:
+      'Define the clean boundary between `3.7 Financial Management` (which owns money, 80G eligibility, and `SUCT/YYYY-YY/00001` receipt counters) and `3.9 Certificates` (which provides shared template governance, QR verification, and future statutory Form 10BE certificates once confirmed by SUCT’s tax advisor).',
+    rules:
+      '- **No Duplicate Financial Ownership:** `3.9` NEVER records donations, verifies payment settlement, calculates 80G eligibility, or alters `finance_receipt_counters`—those remain strictly in `3.7` (`REQ-FIN-04`).\n- **Shared Verification & Template Primitives:** Finance receipt PDFs may optionally attach a `verify_token` and reference `CERT_SIGNATORIES` / `CERT_TEMPLATES` (`cert_type = TAX_80G`) without changing existing receipt numbering (`SUCT/YYYY-YY/00001`).\n- **Advisor Gate (Open Decision `dec-1`):** Annual statutory Form 10BE export/certificate generation and final legal wording remain gated until signed off by SUCT’s chartered accountant / tax advisor.\n- **Consistent Retention:** Statutory donation/tax certificates follow Income Tax 12AB/80G retention rules and DPDP exemptions (`REQ-CMPL-01`).',
+    assumptions:
+      '- Open decision `dec-1` ("What statutory format & eligibility rules apply to tax-related donation documents?") must be resolved before moving Form 10BE templates to `Active`.',
+    acceptanceCriteria: [
+      {
+        given: 'An 80G-eligible donation is finalized in `3.7 Financial Management`',
+        when: 'The receipt PDF is generated via `REQ-FIN-04`',
+        then: 'Money, 80G eligibility, and `SUCT/YYYY-YY/00001` numbering remain solely owned by `3.7`, while signatory/QR primitives can be shared from `3.9` with zero duplicate receipt numbers',
+      },
+      {
+        given: 'SUCT’s tax advisor has not yet approved the Form 10BE statutory template',
+        when: 'An admin attempts to enable bulk Form 10BE issuance',
+        then: 'The template stays in `Draft` / gated status and cannot be issued until legal sign-off is recorded in `CERT_TEMPLATES`',
+      },
+    ],
+    techNotes:
+      'Optional FK link `certificates.source_entity_type = "RECEIPT"` / `finance_receipts.id`. Linked to Open Decision `dec-1` in `trustHierarchy.js`.',
+    owner: 'Surya',
+    tags: ['Phase 2+', 'Compliance'],
+  },
+
+  // =========================================================================
+  // 3.6 FRONT DESK & OPERATIONS (VISITOR MANAGEMENT) — FULL L1 / L2 / L3
+  // =========================================================================
+  {
+    id: 'REQ-FD-01',
+    title: 'Front Desk, Visitor Management & Daily Campus Operations',
+    area: '3.6 Front Desk & Operations',
+    reqType: 'Functional',
+    level: 'L1',
+    priority: 'P0 Must',
+    status: 'Implemented',
+    parentId: '',
+    dependsOn: ['REQ-PLAT-01', 'REQ-AUTHZ-02', 'REQ-MEM-04', 'REQ-NOTIF-01', 'REQ-CMPL-01'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Front Desk, Visitor Management & Operations Overview (L1)',
+    story:
+      'Coordinate daily on-site SUCT reception, visitor check-in/check-out, room/bed/dormitory allocation, session attendance capture, actual meal headcounts for Kitchen, shift handovers, and operational registers—using the central `MEMBERS` directory so no duplicate person records are created.',
+    rules:
+      '- **Already Implemented Baseline (Legacy Parity + Target Architecture):** Core visitor check-in/check-out, room lookup, and occupancy tracking are already implemented in legacy PHP (`website/visitor-management.php`, `visitor-management-action.php`, `sus_test_schema.sql` `visitor_details` & `sus_accommodation_details`) and Zoho (`Visitors_Entry`, `Room_Bookings`, `Dormitory_Booking`). This spec captures full end-to-end target requirements for migration onto FastAPI + React.\n- **Search Member First:** Reception MUST search `MEMBERS` (`REQ-MEM-04`) by Member ID, phone, QR, or name before creating any new visitor profile.\n- **Single Ownership Boundaries:** Front Desk (`3.6`) owns visitor movement, daily registers, and capture-point check-in; Facilities (`3.5`) owns room/bed master inventory & maintenance; Events/Programmes (`3.4`/`3.3`) own final attendance; Finance (`3.7`) owns stay charges/donations; Kitchen/Inventory (`3.8`) owns grocery stock & POs.\n- **Actual Attendance Drives Meals:** Daily meal counts derive from actual checked-in residents, visitors, and attendees—not advance registrations alone.\n- **Tablet-Friendly & Auditable:** Reception and kitchen actions stay simple (1–2 clicks on tablet/desktop), with every check-in, transfer, override, and checkout written to `audit_logs`.',
+    assumptions:
+      '- Replaces legacy `visitor-management.php` while fixing SQLi, `OR` search precedence, literal `\'UUID()\'` defaults, and `after_update_visitor_details` occupancy-overcounting trigger bugs.\n- Operated by `MAGARAGAM_MANAGER` and reception staff; `HEAD_TRUSTEE` / `TRUSTEE` have read/oversight access.',
+    acceptanceCriteria: [
+      {
+        given: 'An existing Member, Donor, or Gurukulam student arrives at SUCT reception',
+        when: 'Reception checks them in via Front Desk',
+        then: 'Their existing `SUCT-MEM-YYYY-NNNN` profile is reused (no duplicate), visit status becomes `CheckedIn`, room/bed occupancy updates atomically if allocated, and meal counts reflect the arrival',
+      },
+      {
+        given: 'An unauthenticated user or unauthorized `MEMBER` calls Front Desk admin endpoints',
+        when: 'FastAPI checks authentication and RBAC',
+        then: 'Unauthenticated calls return HTTP 401 and unauthorized roles return HTTP 403',
+      },
+    ],
+    techNotes:
+      'Existing legacy implementation: `website/visitor-management.php`, `visitor-management-action.php`, `maintain-visitor.php`, `view-visitor-action.php`, `sus_test_schema.sql`, Zoho `Visitors_Entry`/`Room_Bookings`/`Dormitory_Booking`. Target FastAPI module: `suct-auth/backend/app/front_desk/`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-FD-02',
+    title: 'Visitor Registration, Check-In / Check-Out & Member Linking',
+    area: '3.6 Front Desk & Operations',
+    reqType: 'Functional',
+    level: 'L2',
+    priority: 'P0 Must',
+    status: 'Implemented',
+    parentId: 'REQ-FD-01',
+    dependsOn: ['REQ-MEM-04', 'REQ-PLAT-04'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Visitor Check-In, Stay & Checkout Lifecycle (State Diagram)',
+    story:
+      'Track every campus visitor through a clean, audited state machine from pre-registration or walk-in arrival through approval (if restricted), active check-in, overstay detection, and check-out—always linked to a canonical `member_id`.',
+    rules:
+      '- **Visitor Types:** `Member`, `Guest`, `GurukulamStudent`, `Volunteer`, `Staff`, `Vendor` (expanded cleanly from legacy `Member | Guest | Worker`).\n- **Lifecycle State Machine:** `PreRegistered` / `WalkIn` -> (`AwaitingApproval` if restricted/VIP) -> `CheckedIn` -> `Overstayed` (auto-flagged when `now > expected_checkout_at`) -> `CheckedOut` | `ForceCheckedOut` | `Cancelled`.\n- **Visit Record (`VISITS`):** Stores `visit_no` (`VIS-YYYYMMDD-NNNN`), `member_id`, `visitor_type`, `purpose_category` (`Event | Meeting | Gurukulam | General | Maintenance`), optional `source_event_id`, `host_name`, `accompanying_count`, encrypted ID proof (`id_card_type`, `id_number_enc`, `id_number_masked`), `check_in_at`, `expected_checkout_at`, `actual_checkout_at`, `key_or_pass_returned`, and `checkout_remarks`.\n- **Auto-Link Association:** First-time walk-ins automatically receive `MEMBER_ASSOCIATIONS` (`management_area = 3.6`, `association_type = VISITOR`) on their newly created offline `MEMBERS` record (`keycloak_sub = NULL`).',
+    assumptions:
+      '- Purpose dropdown pulls active events/meetings from `3.4`/`3.3` dynamically alongside `Meeting` and `Other`, matching legacy `sus_event_details` lookup.',
+    acceptanceCriteria: [
+      {
+        given: 'A walk-in guest arrives with 2 accompanying family members for a scheduled event',
+        when: 'Reception completes check-in and records their ID type/number',
+        then: 'A `VIS-YYYYMMDD-NNNN` record is created with `status = CheckedIn`, ID number encrypted via `SecretBox`, accompanying guests logged, and `VISITOR_CHECKED_IN` written to `audit_logs`',
+      },
+      {
+        given: 'A restricted visit requires host approval (`AwaitingApproval`)',
+        when: 'The host or `MAGARAGAM_MANAGER` declines or the visitor leaves',
+        then: 'Status transitions to `Cancelled` without allocating any bed or counting toward occupancy',
+      },
+    ],
+    techNotes:
+      'Tables: `visits`, `visit_accompanying_guests`. Legacy parity: `visitor_details` + Zoho `Visitors_Entry` (adds `PreRegistered`, `Overstayed`, `ForceCheckedOut`, `Cancelled`, encrypted ID proof).',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-FD-03',
+    title: 'Fast Member Lookup, Walk-In Intake, Accompanying Guests & Gate Pass',
+    area: '3.6 Front Desk & Operations',
+    reqType: 'Functional',
+    level: 'L3',
+    priority: 'P0 Must',
+    status: 'Implemented',
+    parentId: 'REQ-FD-02',
+    dependsOn: ['REQ-MEM-05', 'REQ-NOTIF-01'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Visitor Search, Member Link, Check-In & Gate Pass Flow (Sequence)',
+    story:
+      'Give receptionists a sub-second lookup bar to pull existing Member profiles (replacing legacy `P`/`NP` Pattarai ID lookups), capture accompanying group details, and issue a digital or printable Gate Pass.',
+    rules:
+      '- **Omni-Lookup Bar (`REQ-MEM-14`):** Search `MEMBERS` by `SUCT-MEM-*` code, legacy Pattarai/Member number (`P`/`NP` alias mapping during transition), 10-digit mobile, QR code scan, RFID/NFC card tap, or name; auto-prefill name, gender, mobile, email, and masked address on match.\n- **Rapid Offline Creation:** When no match exists, inline form creates an offline `MEMBERS` row inside the same check-in flow while still running `aadhaar_hmac` / phone dedup checks (`REQ-MEM-06`).\n- **Accompanying Guest Ledger:** Capture `accompanying_count` and per-guest name/gender/relation in `VISIT_ACCOMPANYING_GUESTS` so room capacities and meal counts reflect the real group size.\n- **Digital & Print Gate Pass:** Generate a compact pass containing `visit_no`, masked name, purpose, host name, allocated room/bed (if any), and expected checkout; send optionally via WhatsApp/SMS or thermal print.',
+    assumptions:
+      '- Email is optional for walk-in visitors (fixing legacy `visitor-management.php` bug where `vstr_email_id` was marked HTML `required` despite nullable DB column).',
+    acceptanceCriteria: [
+      {
+        given: 'A returning visitor provides their mobile number or legacy `P123` ID at reception',
+        when: 'Reception queries the lookup bar',
+        then: 'Their canonical `SUCT-MEM-*` profile prefills immediately with zero duplicate creation',
+      },
+      {
+        given: 'A walk-in visitor has no email address and brings 3 accompanying guests',
+        when: 'Reception submits check-in',
+        then: 'Check-in succeeds with `email = NULL`, all 3 guests are stored in `VISIT_ACCOMPANYING_GUESTS`, and a digital/printable Gate Pass is issued showing total headcount = 4',
+      },
+    ],
+    techNotes:
+      'Replaces legacy `visitor-management-action.php` (`action=fetch&type=getmbr` / `addvstr`). Endpoints: `GET /api/v1/front-desk/lookup` (thin alias delegating to `POST /api/v1/members/resolve-scan` in `REQ-MEM-14` and `GET /api/v1/members/lookup`—no duplicate lookup logic), `POST /api/v1/front-desk/visits/check-in`, `GET /api/v1/front-desk/visits/{id}/pass`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-FD-04',
+    title: 'Check-Out, Overstay Alerts, Force Check-Out & Shift Handover',
+    area: '3.6 Front Desk & Operations',
+    reqType: 'Functional',
+    level: 'L3',
+    priority: 'P1 Should',
+    status: 'Implemented',
+    parentId: 'REQ-FD-02',
+    dependsOn: ['REQ-AUTHZ-02', 'REQ-NOTIF-01'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Visitor Check-In, Stay & Checkout Lifecycle (State Diagram)',
+    story:
+      'Ensure accurate visitor exits, proactive overstay alerting, controlled manager force-checkout overrides, and documented receptionist shift handovers.',
+    rules:
+      '- **Standard Check-Out:** Stamps server-side `actual_checkout_at` (`Asia/Kolkata` displayed, UTC stored), saves `checkout_remarks`, records `key_or_pass_returned` confirmation, triggers bed `Cleaning` state if room-linked (`REQ-FD-06`), and updates live occupancy.\n- **Overstay Detection Worker:** Scheduled job marks `CheckedIn` visits past `expected_checkout_at` as `Overstayed` and notifies Front Desk / `MAGARAGAM_MANAGER` (respecting cooldown to avoid spam).\n- **Force Check-Out Override:** Only `MAGARAGAM_MANAGER` (or Trustee) may close a forgotten/unresponsive stay as `ForceCheckedOut` with mandatory reason recorded in `audit_logs`.\n- **Shift Handover Log (`SHIFT_HANDOVERS`):** Morning/Evening/Night handovers capture outgoing/incoming receptionist IDs, active headcount snapshot, unreturned keys, pending check-ins, incidents, and incoming acknowledgement timestamp.',
+    assumptions:
+      '- Overstay reminders notify internal staff only—visitors are never sent harsh automated exit alerts without staff review.',
+    acceptanceCriteria: [
+      {
+        given: 'A resident visitor’s `expected_checkout_at` passes without checkout',
+        when: 'The scheduled overstay check runs',
+        then: 'Their visit status becomes `Overstayed`, appears highlighted on the Front Desk board, and alerts `MAGARAGAM_MANAGER`',
+      },
+      {
+        given: 'A morning receptionist finishes shift with 2 overdue keys and 3 pending arrivals',
+        when: 'They submit the shift handover and the evening receptionist acknowledges it',
+        then: 'The handover snapshot, pending items, and acknowledgement timestamp persist immutably in `SHIFT_HANDOVERS`',
+      },
+    ],
+    techNotes:
+      'Table: `shift_handovers`. Endpoints: `POST /api/v1/front-desk/visits/{id}/check-out`, `POST /api/v1/front-desk/visits/{id}/force-check-out`, `POST /api/v1/front-desk/handovers`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-FD-05',
+    title: 'Room, Bed & Dormitory Allocation Integration',
+    area: '3.6 Front Desk & Operations',
+    reqType: 'Functional',
+    level: 'L2',
+    priority: 'P0 Must',
+    status: 'Implemented',
+    parentId: 'REQ-FD-01',
+    dependsOn: ['REQ-FD-02'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Room, Bed & Dormitory Allocation & Turnaround Flow (Sequence)',
+    story:
+      'Unify visitor room allotment, individual bed assignment, and Men/Women/Others dormitory bookings (Zoho `Rooms`, `Beds`, `Room_Bookings`, `Dormitory_Booking` + legacy `sus_accommodation_details`) directly inside Front Desk operations with accurate real-time occupancy.',
+    rules:
+      '- **Room & Bed Inventory Bridge (`3.5`):** Supports `Room`, `MenDorm`, `WomenDorm`, `OthersDorm`, and `Hall` categories with per-bed tracking (`FACILITY_BEDS`) and `charge_per_bed`.\n- **Exact Atomic Occupancy (Fixes Legacy Trigger Bug):** Compute and maintain occupied counts transactionally strictly from `status = CheckedIn` / `Occupied`—fixing the legacy `after_update_visitor_details` trigger bug that forgot `AND vstr_status = \'Checked-In\'` and overcounted checked-out guests!\n- **Maintenance & Block Guard:** Rooms/beds in `Maintenance`, `Cleaning`, `Blocked`, or `Inactive` status are automatically excluded from availability lists and rejected on booking APIs.\n- **Gender-Segregated Dormitories:** `MenDorm`, `WomenDorm`, and `OthersDorm` enforce gender compatibility warnings/rules during allotment.\n- **Finance Handoff:** Optional stay fee or accommodation donation is never collected separately in Front Desk—it creates a linked reference to `3.7 Financial Management` (`REQ-FIN-01`) for receipting.',
+    assumptions:
+      '- `3.5 Facility & Resource` owns master creation/decommissioning of buildings, rooms, and maintenance work orders; `3.6 Front Desk` executes daily allocation, transfers, and housekeeping turnaround.',
+    acceptanceCriteria: [
+      {
+        given: 'Room 102 has 2 beds (`Active`) and Bed 1 is occupied while Bed 2 is marked `Maintenance`',
+        when: 'Reception searches available beds for a walk-in stay',
+        then: 'Neither bed appears as available, and a direct booking request for Bed 2 fails with HTTP 409',
+      },
+      {
+        given: 'A guest transfers from Room 101 Bed 1 to Room 102 Bed 1 mid-stay',
+        when: 'Reception submits the transfer',
+        then: 'Inside one DB transaction, Room 101 occupancy decrements (moving Bed 1 to `Cleaning`), Room 102 occupancy increments, and both changes match the exact active booking count',
+      },
+    ],
+    techNotes:
+      'Tables: `facility_rooms`, `facility_beds`, `room_bookings`. Replaces legacy `sus_accommodation_details` trigger logic with service-layer transactions + invariant reconciliation test.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-FD-06',
+    title: 'Bed/Room Booking State Machine, Concurrency Locks & Housekeeping Turnaround',
+    area: '3.6 Front Desk & Operations',
+    reqType: 'Functional',
+    level: 'L3',
+    priority: 'P0 Must',
+    status: 'Implemented',
+    parentId: 'REQ-FD-05',
+    dependsOn: ['REQ-AUTHZ-02'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Room & Bed Availability / Booking State Flow (State Diagram)',
+    story:
+      'Eliminate double-bookings across concurrent receptionists and Gurukulam cohort reservations using DB row-level locks, explicit bed turnaround states (`Cleaning`), and clean cancellation/transfer rules.',
+    rules:
+      '- **Booking States:** On-site/cohort states `Booked`, `CheckedIn`, `CheckedOut`, `Cancelled`, `NotAllotted` unified with `3.5` online booking states `AwaitingApproval`, `AwaitingPayment`, `Confirmed`, `Expired`, `NoShow`, `Rejected` (sources `OnlineSelfService`, `Visitor`, `GurukulamCohort`, `Event`, `Member`).\n- **Bed Operational States:** `Active` (Available) -> `Booked` -> `Occupied` -> `Cleaning` -> `Active`; plus `Maintenance`, `Blocked`, `Inactive`.\n- **Concurrency Lock (`SELECT ... FOR UPDATE`):** Allocating a bed acquires a transactional row lock and verifies zero overlapping date ranges (`[check_in_date, check_out_date)`) against active `AwaitingApproval`/`AwaitingPayment`/`Confirmed`/`Booked`/`CheckedIn` rows.\n- **Mandatory Housekeeping Turnaround:** Checking out or transferring away transitions the bed to `Cleaning` (NOT directly `Active`); housekeeping or manager marks it cleaned & inspected before the next guest can check in (override allowed only by `MAGARAGAM_MANAGER` with logged reason).\n- **Cohort Block Reservation:** Gurukulam (`REQ-GURUKULAM-09`) can reserve multiple dormitory/room beds atomically for a cohort window.',
+    assumptions:
+      '- Date-range bookings treat `check_out_date` as exclusive so a morning checkout and afternoon check-in on the same date remain valid once housekeeping clears `Cleaning`.',
+    acceptanceCriteria: [
+      {
+        given: 'Two receptionists simultaneously submit bookings for Bed `R201-B1` for overlapping dates `2026-12-28` to `2026-12-30`',
+        when: 'Both transactions execute concurrently',
+        then: 'Row-level locking commits exactly one booking and rejects the second with HTTP 409 `bed_unavailable`',
+      },
+      {
+        given: 'A guest checks out of `R201-B1`',
+        when: 'Another guest tries to check into `R201-B1` immediately',
+        then: 'The bed sits in `Cleaning` and cannot be allotted until housekeeping marks it `Active` (or manager logs an override)',
+      },
+    ],
+    techNotes:
+      'Endpoints: `GET /api/v1/facilities/availability`, `POST /api/v1/front-desk/bookings`, `POST /api/v1/front-desk/bookings/{id}/transfer`, `POST /api/v1/facilities/beds/{id}/status`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-FD-07',
+    title: 'On-Site Attendance Capture & Event / Session Check-In',
+    area: '3.6 Front Desk & Operations',
+    reqType: 'Functional',
+    level: 'L2',
+    priority: 'P1 Should',
+    status: 'In Review',
+    parentId: 'REQ-FD-01',
+    dependsOn: ['REQ-MEM-04', 'REQ-AUTHZ-02'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'On-Site Attendance, Meal Count & Kitchen Handover Flow (Sequence)',
+    story:
+      'Use Front Desk as the single on-site capture point for standalone and programme-linked events (e.g., Annual Day, Thulir IT Council/AI/Spoken English/Anniversary, Gurukulam Refreshment Camp, Spiritual Sivaratri/Guru Purnima)—recording present/late/excused status cleanly against each `member_id` while letting `3.4`/`3.3` own final attendance records.',
+    rules:
+      '- **Capture Ownership Split:** Front Desk (`3.6`) captures physical check-ins on-site (`capture_mode = MANUAL | QR | RFID`); `3.4 Activity & Event` and `3.3 Programmes` remain authoritative owners of final session attendance, online `ZOOM`/`YOUTUBE` logs, and certificate eligibility.\n- **Fast Check-In UX:** Support roster checklist (1-tap Present toggle), shared `MemberQuickScanBar` (`REQ-MEM-14`: Member ID / QR / RFID / phone), and walk-in registration linked to `MEMBERS`.\n- **Idempotent Marking:** Unique guard `(member_id, source_type, source_id)` prevents double-counting when a member scans twice.\n- **Feeds Live Meals:** Checked-in on-site session attendees automatically feed today’s meal headcount calculation (`REQ-FD-08`).',
+    assumptions:
+      '- Live `MANUAL`, `QR`, and `RFID` lookup uses `REQ-MEM-14`; offline campus Wi-Fi kiosk queueing is tracked in `REQ-FD-11`.',
+    acceptanceCriteria: [
+      {
+        given: 'A scheduled workshop has 60 registered Members',
+        when: 'Reception marks 48 attendees present via Member QR/roster and registers 4 walk-ins',
+        then: '52 unique `ATTENDANCE_LOGS` rows link cleanly to `member_id`s, duplicates are prevented, and today’s lunch headcount reflects 52 attendees',
+      },
+      {
+        given: 'The same member scans their QR code twice for the same session',
+        when: 'The second scan reaches the API',
+        then: 'No duplicate attendance or meal count increment occurs and the UI displays `Already Checked In`',
+      },
+    ],
+    techNotes:
+      'Table: `attendance_logs`. Endpoints: `POST /api/v1/front-desk/attendance/check-in`, `GET /api/v1/front-desk/attendance/{source_type}/{source_id}`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-FD-08',
+    title: 'Daily Meal Headcount & Kitchen / Grocery Demand Handover',
+    area: '3.6 Front Desk & Operations',
+    reqType: 'Functional',
+    level: 'L2',
+    priority: 'P1 Should',
+    status: 'In Review',
+    parentId: 'REQ-FD-01',
+    dependsOn: ['REQ-FD-02', 'REQ-FD-07'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'On-Site Attendance, Meal Count & Kitchen Handover Flow (Sequence)',
+    story:
+      'Replace guesswork food prep with a 1–2 click daily meal headcount dashboard driven by actual checked-in residents, visitors, accompanying guests, and session attendees—handed straight to Kitchen and `3.8 Inventory & Procurement`.',
+    rules:
+      '- **Actual-Count Formula:** `final_headcount = resident_count + visitor_count + attendee_count + adjustment_count` (per `meal_date` and `meal_slot`: `Breakfast | Lunch | Dinner | Snack`).\n- **1–2 Click Tablet Simplicity:** Reception confirms/adjusts slot count in 1–2 taps; Kitchen gets a large, high-contrast read-only daily card showing live count, locked cutoff snapshot, and dietary/fasting notes.\n- **Cutoff Snapshot & Audit:** Lock each meal slot at configurable cutoff time (`APP_SETTINGS`, `REQ-PLAT-07`); post-cutoff changes require a logged adjustment note so kitchen variance is explainable.\n- **Inventory & PO Feed:** Actual meal counts flow as read-only demand inputs to `3.8 Inventory & Procurement` to estimate grocery consumption and surface low-stock purchase requests.',
+    assumptions:
+      '- Kitchen staff require minimal typing—no complex ERP screens inside the meal count workflow.',
+    acceptanceCriteria: [
+      {
+        given: '18 Gurukulam residents, 6 checked-in visitors (with 2 guests), and 30 workshop attendees are on campus',
+        when: 'Reception opens the Lunch meal card',
+        then: 'The system auto-computes 56 meals, allows an optional buffer adjustment + dietary note, and publishes the locked snapshot to the Kitchen tablet view',
+      },
+      {
+        given: 'A cutoff snapshot for Dinner is already locked and 5 unexpected guests arrive',
+        when: 'Reception adds a post-cutoff adjustment of +5 with reason',
+        then: 'The revised count (with delta `+5` highlighted) notifies Kitchen immediately and writes the adjustment to `audit_logs`',
+      },
+    ],
+    techNotes:
+      'Table: `daily_meal_counts`. Endpoints: `GET /api/v1/front-desk/meals/today`, `POST /api/v1/front-desk/meals/{date}/{slot}/confirm`, `PATCH /api/v1/front-desk/meals/{date}/{slot}/adjust`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-FD-09',
+    title: 'Front Desk Dashboard, Daily Registers, Search & Async Exports',
+    area: '3.6 Front Desk & Operations',
+    reqType: 'Functional',
+    level: 'L2',
+    priority: 'P0 Must',
+    status: 'Implemented',
+    parentId: 'REQ-FD-01',
+    dependsOn: ['REQ-FD-02', 'REQ-FD-05', 'REQ-NOTIF-01'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Front Desk, Visitors, Rooms, Beds, Meals & Shift Logs Schema (ER Diagram)',
+    story:
+      'Provide a live operational console (`/front-desk`) with KPI cards, parameterized visitor/booking search (fixing legacy SQLi & `OR` precedence bugs), room occupancy board, daily registers, and async masked exports delivered via `NotificationBell`.',
+    rules:
+      '- **Live Console KPIs:** Currently Checked-In Visitors, Expected Arrivals Today, Expected Departures Today, Overstayed Alerts, Bed Occupancy (`Available / Booked / Occupied / Cleaning / Maintenance`), and Today’s Meal Headcounts.\n- **Parameterized `AND` Search (Fixes Legacy `visitor-management.php`):** Filter by `visit_no`, name, mobile, `visitor_type`, gender, `status`, `room`/`bed`, `purpose_category`, and IST check-in date range (`Today`, `Last 7 days`, `This month`, `This FY`, `Last FY` using `m >= 4`). Never interpolate query params or chain filters with `OR`.\n- **Daily Registers:** Dedicated printable/digital views for Daily Visitor Register, Active Occupancy Board, and Shift Handover Log.\n- **Async Exports (`report_export_jobs`):** Export `XLSX`, `PDF`, or `CSV` (`domain = "front_desk_visits"`) with sensitive fields (phone, email, ID proof) masked by default, formula neutralization, download via `NotificationBell`, and `front_desk.export.*` audit entries.',
+    assumptions:
+      '- Mirrors the visual workspace pattern established in `/thulir` and `/finance` across desktop, iPad, and mobile viewports.',
+    acceptanceCriteria: [
+      {
+        given: 'Staff filters visitors by `status = CheckedIn` AND `visitor_type = Guest` AND `room = 101`',
+        when: 'The parameterized search query executes',
+        then: 'Only rows matching ALL three conditions return (fixing the legacy `OR` bug), with zero SQL injection risk and IST-accurate date filtering',
+      },
+      {
+        given: 'A manager requests an XLSX export of last month’s visitor register',
+        when: 'The async worker finishes',
+        then: 'The masked, formula-safe file downloads privately via `NotificationBell` and logs `front_desk.export.completed` in `audit_logs`',
+      },
+    ],
+    techNotes:
+      'Legacy parity: `website/visitor-management.php` (replaces inline DataTables & broken SQL). Target React feature: `frontend/src/features/front-desk/`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-FD-10',
+    title: 'Legacy Visitor / Accommodation Data Migration, Bug Fixes & Audit Trail',
+    area: '3.6 Front Desk & Operations',
+    reqType: 'Functional',
+    level: 'L3',
+    priority: 'P1 Should',
+    status: 'In Review',
+    parentId: 'REQ-FD-09',
+    dependsOn: ['REQ-MEM-06', 'REQ-PLAT-04'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Front Desk, Visitors, Rooms, Beds, Meals & Shift Logs Schema (ER Diagram)',
+    story:
+      'Safely migrate existing historical visitor and accommodation records from legacy PHP (`sus_test_schema.sql`) and Zoho Creator (`Visitors_Entry`, `Room_Bookings`, `Dormitory_Booking`) into the new `3.6` schema while eliminating known legacy defects.',
+    rules:
+      '- **Confirmed Legacy Defects to Fix:**\n  1. Legacy `visitor_details.unique_id` defaulted to literal string `\'UUID()\'`—generate true UUIDv4 on import.\n  2. Legacy `after_update_visitor_details` trigger omitted `AND vstr_status = \'Checked-In\'`—replace triggers with atomic service-layer occupancy calculation and run post-migration count reconciliation.\n  3. Legacy `view-visitor-action.php` contained copy-pasted Thulir SQL code (`tlr_scholarship_application`)—remove dead code completely on migration.\n  4. Legacy `visitor-management.php` allowed SQLi and `OR`-precedence leakage—replaced by parameterized SQLAlchemy queries.\n- **Member Linking on Migration:** Match historical visitors to canonical `MEMBERS` via normalized phone/email/name; create offline `MEMBERS` (`is_legacy_import = true`, `keycloak_sub = NULL`) for unmatched historical visitors; flag ambiguous pairs for manual review.\n- **Dry-Run & Audit Verification:** Execute migration with dry-run report, row-count parity, active-occupancy parity, and immutable `VISITOR_LEGACY_MIGRATED` audit entry.',
+    assumptions:
+      '- Historical ID proofs (Zoho `Guest_ID_Proof`) are re-encrypted into private S3 rather than stored in public folders or plaintext.',
+    acceptanceCriteria: [
+      {
+        given: 'Legacy `visitor_details` rows contain literal `\'UUID()\'` strings and mismatched `accom_used_capacity` counts',
+        when: 'The migration script imports them into `visits` and `facility_beds`',
+        then: 'Every imported visit gets a unique UUIDv4, links to a canonical `member_id`, and occupancy counts match the exact count of `CheckedIn` stays',
+      },
+      {
+        given: 'A post-migration reconciliation check runs',
+        when: 'Row totals and room capacities are compared against source snapshots',
+        then: '100% of historical visits are accounted for and zero duplicate `MEMBERS` rows are created for exact phone matches',
+      },
+    ],
+    techNotes:
+      'Migration CLI script validates legacy `sus_test_schema.sql` (`visitor_details`, `sus_accommodation_details`) and Zoho export CSVs.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-FD-11',
+    title: 'Offline Kiosk Check-In Queue & Wi-Fi Outage Sync Resilience (Phase 2+)',
+    area: '3.6 Front Desk & Operations',
+    reqType: 'Non-Functional',
+    level: 'L3',
+    priority: 'P2 Nice',
+    status: 'Draft',
+    parentId: 'REQ-FD-07',
+    dependsOn: ['REQ-MEM-14'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'On-Site Attendance, Meal Count & Kitchen Handover Flow (Sequence)',
+    story:
+      'Extend Front Desk check-in and event attendance (`REQ-MEM-14` Member ID / QR / RFID scanning) to survive brief campus Wi-Fi outages via encrypted local browser queueing with automatic idempotent replay on reconnect.',
+    rules:
+      '- **Shared Live Scan Engine (`REQ-MEM-14`):** Online Member ID, QR, and RFID/NFC lookups run from Phase 1 via `POST /api/v1/members/resolve-scan` (`capture_mode = QR | RFID`).\n- **Phase 2+ Offline Queue Scope:** Only disconnected local queueing + conflict reconciliation is deferred to Phase 2+.\n- **Offline Queue & Conflict Sync:** Reception tablet buffers encrypted check-in events locally during brief network drops (max 24h), assigns client idempotency keys, and replays cleanly on reconnect with conflict flags surfaced to `MAGARAGAM_MANAGER`.',
+    assumptions:
+      '- Synced offline events validate card status against the latest `MEMBER_SMART_CARDS` state on replay.',
+    acceptanceCriteria: [
+      {
+        given: 'A member taps an active RFID card while online',
+        when: 'The kiosk calls `REQ-MEM-14`',
+        then: 'Check-in / attendance logs in `< 500 ms` under `capture_mode = RFID`, while deactivated cards display an immediate denial alert',
+      },
+      {
+        given: 'Campus internet drops for 20 minutes during event arrival',
+        when: 'Reception continues scanning 40 attendees and connectivity returns',
+        then: 'All 40 events sync idempotently with original timestamps and zero duplicates',
+      },
+    ],
+    techNotes:
+      'PWA IndexedDB encrypted queue + idempotency key header (`Idempotency-Key`).',
+    owner: 'Surya',
+    tags: ['Phase 2+', 'NFR'],
+  },
+
+  // =========================================================================
+  // 3.3 PROGRAMME & OFFERING MANAGEMENT — GURUKULAM (LIKE THULIR)
+  // =========================================================================
+  {
+    id: 'REQ-GURUKULAM-01',
+    title: 'Gurukulam Programme Management End-to-End Lifecycle',
+    area: '3.3 Programme & Offering Mgmt',
+    programme: 'Gurukulam',
+    reqType: 'Functional',
+    level: 'L1',
+    priority: 'P0 Must',
+    status: 'Implemented',
+    parentId: '',
+    dependsOn: ['REQ-AUTH-06', 'REQ-AUTHZ-02', 'REQ-MEM-04', 'REQ-NOTIF-01', 'REQ-FD-05', 'REQ-CERT-01', 'REQ-FIN-01'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Gurukulam Programme End-to-End Overview (L1)',
+    story:
+      'Manage the complete Gurukulam youth camp & course programme—structured like Thulir under `3.3 Programme & Offering Mgmt`—from Course/Batch/Cohort/Week setup and public self/parent application through screening, waitlist, one-time offer acceptance (`accept_or_reject`), optional contribution verification (`3.7`), `GKLM-YYYY-NNNN` enrolment, camp room/meal sync (`3.6`), weekly attendance & feedback, bulk certificate issuance (`3.9`), and Alumni progression.',
+    rules:
+      '- **Already Implemented Baseline (Legacy Parity + Thulir-Grade Architecture):** Gurukulam application intake, search, bulk upload, batch/cohort/week management, offer acceptance, attendance, and room booking already exist across legacy PHP (`website/search-gurukulam.php`, `bulk-upload-gurukulam.php`, `sus_test_schema.sql` `gurukulam_application`) and Zoho Creator (`Course_Masters`, `Batches`, `Cohort`, `Manage_Weeks`, `Course_Registration`, `accept_or_reject`, `Course_Student_Attendance`, `Room_Bookings`, `Dormitory_Booking`). This spec standardizes the full end-to-end module matching Thulir’s architecture in `3.3`.\n- **Public Apply Without Login:** Applicants (or Parents/Donors applying for children) apply and track at `/gurukulam/apply` and `/gurukulam/status` with OTP gate only (no Keycloak login required until enrolled).\n- **Separate Parent & Child Member IDs:** When a donor/parent applies for their child, both receive separate `MEMBERS` IDs linked by `MEMBER_RELATIONSHIPS` (`PARENT_OF` / `CHILD_OF`, `REQ-MEM-09`).\n- **Zero Duplicate Domain Ownership:** Contributions verify solely via `3.7 Finance`; camp rooms/beds/meals integrate via `3.6 Front Desk`; completion/workshop certificates issue via `3.9 Certificates`; `3.3` owns Gurukulam eligibility, batches, enrolment, attendance, feedback, and outcomes.\n- **Unified `GKLM-YYYY-NNNN` ID:** Issued upon `Enrolled`, linking permanently to `member_id` and unlocking `GURUKULAM_PARTICIPANT` portal access.',
+    assumptions:
+      '- Shares platform infrastructure, notification templates (`EN | TA`), async export jobs, and BPMN/state-machine engine patterns with Thulir (`REQ-THULIR-01`).',
+    acceptanceCriteria: [
+      {
+        given: 'An open Gurukulam batch and cohort are published on `suct.in/gurukulam`',
+        when: 'A parent applies for their child, confirms the one-time offer link, and any required contribution is verified in `3.7`',
+        then: 'Child and Parent keep separate `SUCT-MEM-*` IDs linked via `PARENT_OF`/`CHILD_OF`, `GKLM-YYYY-NNNN` is issued, a cohort bed is reserved in `3.6`, and completion triggers bulk `3.9` certificates',
+      },
+      {
+        given: 'An unauthorized user attempts to open `/gurukulam` staff endpoints',
+        when: 'FastAPI evaluates authentication and programme scope',
+        then: 'Unauthenticated calls return HTTP 401 and cross-programme or unauthorized roles return HTTP 403 while public `/gurukulam/apply` remains accessible',
+      },
+    ],
+    techNotes:
+      'Existing legacy assets: `website/search-gurukulam.php`, `bulk-upload-gurukulam-action.php`, `sus_test_schema.sql` (`gurukulam_application`), Zoho `Course_Registration` / `Batches` / `Cohort` / `Manage_Weeks` / `accept_or_reject` / `Course_Student_Attendance`. Target module mirrors Thulir: `suct-auth/backend/app/programmes/gurukulam/` + `frontend/src/features/gurukulam/`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-GURUKULAM-02',
+    title: 'Gurukulam Role Matrix, Parent/Guardian Scope & Approval Boundaries',
+    area: '3.3 Programme & Offering Mgmt',
+    programme: 'Gurukulam',
+    reqType: 'Functional',
+    level: 'L2',
+    priority: 'P0 Must',
+    status: 'Implemented',
+    parentId: 'REQ-GURUKULAM-01',
+    dependsOn: ['REQ-AUTHZ-02', 'REQ-AUTHZ-09', 'REQ-MEM-09'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Gurukulam Roles, Parent Links & Cross-Area Ownership (Flowchart)',
+    story:
+      'Define explicit Can and Cannot permissions for every Gurukulam role and cross-area collaborator so programme staff, parents/guardians, participants, finance, front desk, and Trustees operate safely within least privilege.',
+    rules:
+      '- **`GURUKULAM_LEAD`:** Manages Courses/Batches/Cohorts/Weeks, screens apps, manages Waitlist, decides Accept/Not Accepted, triggers bulk certificates (`3.9`), views cohort analytics, exports data; CANNOT access Thulir financial hardship files or approve finance payouts.\n- **`GURUKULAM_COORDINATOR`:** Screens assigned applications, records weekly attendance & mentor notes, sends guardian absence alerts, coordinates room roster with `3.6`; CANNOT delete records, waive fees, or alter batches.\n- **`GURUKULAM_PARTICIPANT`:** Views own cohort schedule, attendance %, stay details, certificates, and updates own alumni profile on `portal.suct.in`; CANNOT view other participants.\n- **`PARENT / GUARDIAN` (`MEMBER` via `PARENT_OF`):** Applies for child, confirms offer link, views ONLY linked child’s status/attendance/notices/certificates—never unrelated students.\n- **Cross-Cutting:** `MAGARAGAM_MANAGER` allocates beds/meals (`3.6`); `FINANCE_ADMIN` verifies contributions (`3.7`); `HEAD_TRUSTEE` / `TRUSTEE` approves fee waivers/exceptions & batch launches; `AUDITOR` is strictly read-only.',
+    assumptions:
+      '- One `member_id` may be both a `DONOR` and a `PARENT_OF` a Gurukulam participant without role conflict.',
+    acceptanceCriteria: [
+      {
+        given: 'A `GURUKULAM_COORDINATOR` calls a Thulir application endpoint or tries to waive a Gurukulam contribution',
+        when: 'FastAPI evaluates RBAC permission scope',
+        then: 'Both actions are rejected with HTTP 403 and logged in `audit_logs`',
+      },
+      {
+        given: 'A logged-in parent has a `PARENT_OF` relationship to Child B',
+        when: 'They open `portal.suct.in` Gurukulam tab',
+        then: 'They see Child B’s cohort schedule, attendance, and certificate link, while requests for Child C return HTTP 403',
+      },
+    ],
+    techNotes:
+      'Permission keys follow Thulir pattern: `gurukulam.view`, `gurukulam.manage`, `gurukulam.approve`, `gurukulam.import`, `gurukulam.export_unmasked`, `gurukulam.participant.self`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-GURUKULAM-03',
+    title: 'Course Master, Batches, Cohorts & Weekly Schedule Management',
+    area: '3.3 Programme & Offering Mgmt',
+    programme: 'Gurukulam',
+    reqType: 'Functional',
+    level: 'L2',
+    priority: 'P0 Must',
+    status: 'Implemented',
+    parentId: 'REQ-GURUKULAM-01',
+    dependsOn: ['REQ-GURUKULAM-02'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Gurukulam Programme, Batch, Cohort, Attendance & Stay Schema (ER Diagram)',
+    story:
+      'Model the real 4-level Gurukulam hierarchy (`Course Master -> Batch -> Cohort -> Weeks & Sessions`) matching Zoho `Course_Masters`, `Batches`, `Cohort`, `Manage_Weeks`, and `Event_Schedule` so camps and multi-week workshops run reproducibly.',
+    rules:
+      '- **`GURUKULAM_COURSES`:** `course_code` (UK), `course_name`, description, age bounds (`min_age`/`max_age`), `default_contribution_inr` (`0` = free), `min_attendance_pct_for_cert`, `is_active`.\n- **`GURUKULAM_BATCHES`:** `batch_no` (UK), `course_id`, `intake_cycle`, `start_date`, `end_date`, `is_published_on_web`, `status` (`Draft | Open | Running | Completed | Archived`).\n- **`GURUKULAM_COHORTS`:** `cohort_name`, `batch_id`, `max_capacity`, `enrolled_count`, `start_date`, `end_date`, `lead_member_id`, assigned coordinators, optional gender/dorm rules.\n- **`GURUKULAM_WEEKS` & `GURUKULAM_SESSIONS`:** Week date bounds (`week_name`, `week_start_date`, `week_end_date`) strictly inside cohort dates; individual workshops/classes supporting `InPerson | Zoom | YouTubeLive | Hybrid`.\n- **Date Guards:** Reject overlapping invalid week ranges (`end < start`) and prohibit deleting a course/batch/cohort that has active applications or enrolments (archive only).',
+    assumptions:
+      '- Online Zoom / YouTube Live sessions reuse `3.4` platform adapters instead of storing separate credentials in Gurukulam.',
+    acceptanceCriteria: [
+      {
+        given: '`GURUKULAM_LEAD` creates Course `GKLM-YOUTH`, Batch `B-2026-01`, Cohort `C1` (capacity 40), and 4 weekly modules',
+        when: 'They add a session inside Week 1 and validate dates',
+        then: 'All 4 levels save hierarchically and invalid out-of-range week dates are rejected with HTTP 422',
+      },
+      {
+        given: 'Cohort `C1` has enrolled participants',
+        when: 'Staff attempts to hard-delete its parent Course or Batch',
+        then: 'Deletion is blocked with HTTP 409 instructing the user to mark it `Archived` instead',
+      },
+    ],
+    techNotes:
+      'Tables: `gurukulam_courses`, `gurukulam_batches`, `gurukulam_cohorts`, `gurukulam_weeks`, `gurukulam_sessions`. Mirrors Zoho `Course_Masters`, `Batches`, `Cohort`, `Manage_Weeks`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-GURUKULAM-04',
+    title: 'Capacity Guards, Waitlist Ranking, Cohort Cloning & Website Publishing',
+    area: '3.3 Programme & Offering Mgmt',
+    programme: 'Gurukulam',
+    reqType: 'Functional',
+    level: 'L3',
+    priority: 'P1 Should',
+    status: 'In Review',
+    parentId: 'REQ-GURUKULAM-03',
+    dependsOn: ['REQ-PLAT-03', 'REQ-NOTIF-01'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Gurukulam Programme, Batch, Cohort, Attendance & Stay Schema (ER Diagram)',
+    story:
+      'Keep cohort fill counts accurate under concurrent enrolments, automate FIFO/ranked waitlist promotion when seats open, speed up new batch setup via template cloning, and publish open batches directly to `suct.in/gurukulam`.',
+    rules:
+      '- **Atomic Capacity Guard:** `enrolled_count <= max_capacity` enforced via row lock (`SELECT ... FOR UPDATE` on cohort); seats cannot over-book unless `HEAD_TRUSTEE` explicitly raises `max_capacity`.\n- **Waitlist Auto-Ranking:** When full, accepted/shortlisted candidates enter `Waitlisted` with `waitlist_rank`. When an offer expires (`OfferExpired`) or applicant withdraws (`Withdrawn`), the coordinator/lead sees the next ranked candidate flagged for one-click promotion.\n- **Clone Previous Batch/Cohort:** Duplicate structure (`weeks`, `sessions`, capacity, contribution rules, certificate template link) into a new `Draft` batch with shifted dates—never copying applicant PII.\n- **Unified Website Publishing:** Only `Open` batches with `is_published_on_web = true` appear on `suct.in/gurukulam` with live `Seats Available` / `Waitlist Open` indicator.',
+    assumptions:
+      '- No separate WordPress editing is required to announce new Gurukulam batches on `suct.in`.',
+    acceptanceCriteria: [
+      {
+        given: 'Cohort `C1` has `max_capacity = 40` and `enrolled_count = 39`',
+        when: 'Two candidates confirm enrolment simultaneously',
+        then: 'Row locking enrolls exactly one candidate (`enrolled_count = 40`) and places or holds the second as `Waitlisted` with HTTP 409/waitlist prompt',
+      },
+      {
+        given: 'Lead clicks Clone on completed Batch `B-2025-01`',
+        when: 'They enter new start date `2026-06-01`',
+        then: 'A `Draft` batch with matching cohorts, weeks, and sessions is created with zero copied participant records',
+      },
+    ],
+    techNotes:
+      'Endpoints: `POST /api/v1/gurukulam/batches/{id}/clone`, `POST /api/v1/gurukulam/cohorts/{id}/waitlist/promote`, `GET /api/v1/public/gurukulam/batches`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-GURUKULAM-05',
+    title: 'Public Gurukulam Application Portal & Status Tracker (No Login)',
+    area: '3.3 Programme & Offering Mgmt',
+    programme: 'Gurukulam',
+    reqType: 'Functional',
+    level: 'L2',
+    priority: 'P0 Must',
+    status: 'Implemented',
+    parentId: 'REQ-GURUKULAM-01',
+    dependsOn: ['REQ-GURUKULAM-03', 'REQ-PLAT-03', 'REQ-AUTH-05'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Gurukulam Application, Parent-Child Link & Enrolment Flow (Sequence)',
+    story:
+      'Provide a responsive, login-free public application wizard (`/gurukulam/apply`) and scoped status tracker (`/gurukulam/status`) modeled directly on Thulir—supporting both self-applicants and existing donors/parents applying for their child.',
+    rules:
+      '- **No Portal Login Required:** Public routes `/gurukulam/apply` and `/gurukulam/status` bypass Keycloak login using OTP-verified mobile/email gate (`SMS` / `Email` configurable; matches Thulir `otp-config.ts`).\n- **Self or Parent-for-Child Mode:** Applicant toggles `Applying for: Myself | My Child`; if a logged-in Parent/Donor opens the form, their `parent_member_id` links automatically without overwriting the child’s identity.\n- **30-Day Saved Draft:** Multi-step wizard saves progress via scoped draft token (`X-Gurukulam-Apply-Ticket`) with bilingual `EN | TA` labels.\n- **Scoped Status Tracker:** On submit, mint `GKLM-APP-YYYY-NNNN` and scoped `trackerToken` (`X-Gurukulam-Tracker-Token`) allowing applicants/parents to track status, re-upload corrected ID proofs, withdraw (`Withdrawn`), or download their submitted application PDF.\n- **Pre-Enrolment Isolation:** Unapproved applicants stay inside `GURUKULAM_APPLICATIONS` (`member_id = NULL` unless already an existing member), keeping `MEMBERS` clean of rejected applications.',
+    assumptions:
+      '- Reuses Thulir’s `AddressPicker`, `PincodePicker`, `DobInput`, `MobileInput`, `Stepper`, and low-network document upload UX.',
+    acceptanceCriteria: [
+      {
+        given: 'An unauthenticated parent opens `/gurukulam/apply` on a mobile phone',
+        when: 'They verify OTP, select `Applying for: My Child`, complete the form with ID proof, and submit',
+        then: 'A `Submitted` application `GKLM-APP-YYYY-NNNN` and tracker link are issued without forcing `/login`, and no new `MEMBERS` row is created yet',
+      },
+      {
+        given: 'An applicant saves a draft on step 2 and returns 5 days later',
+        when: 'They reopen `/gurukulam/apply` with OTP verification',
+        then: 'Their draft resumes cleanly from step 2 without losing previously entered values or uploaded files',
+      },
+    ],
+    techNotes:
+      'Public routes: `/gurukulam/apply`, `/gurukulam/status`. Reuses shared components from `frontend/src/features/thulir/`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-GURUKULAM-06',
+    title: 'Form Validation, Bilingual Consent, Parent-Child Linking & Duplicate Guard',
+    area: '3.3 Programme & Offering Mgmt',
+    programme: 'Gurukulam',
+    reqType: 'Functional',
+    level: 'L3',
+    priority: 'P0 Must',
+    status: 'Implemented',
+    parentId: 'REQ-GURUKULAM-05',
+    dependsOn: ['REQ-PLAT-07', 'REQ-PLAT-04', 'REQ-MEM-09'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Gurukulam Programme, Batch, Cohort, Attendance & Stay Schema (ER Diagram)',
+    story:
+      'Consolidate every Gurukulam field from legacy PHP (`gurukulam_application`) and Zoho (`Course_Registration`) with strict server-side validation, masked Aadhaar deduplication, minor guardian consent, and bilingual `EN | TA` DPDP consent records.',
+    rules:
+      '- **Consolidated Field Set:** Applicant name (English/Tamil `utf8mb4`), DOB + computed age check against course `min_age`/`max_age`, gender, blood group, father & mother names, occupation category (`Secondary School`, `High School`, `UG`, `PG`, `Working Professional`, `Other`), marital status, class studying & institution name, hobbies, Statement of Purpose (`sop_text`, <= 500 chars), communication address (`MASTER_LOCATIONS` State/District/PIN), primary/alternate `+91` mobile, optional email, referral method (`Social Media | Friend | Family | Previous GKLM Participant | SUCT Member`) & referee name.\n- **Document & Aadhaar Security:** ID proof & photo validated via magic bytes + size limits, uploaded to private encrypted S3 (`GURUKULAM_DOCUMENTS`, `checksum_sha256`); Aadhaar stored strictly masked (`XXXX-XXXX-1234`) + `aadhaar_hmac` blind index (never plaintext `gklm_aadhaar_number`!).\n- **Duplicate Guard:** Block more than one active application per `(aadhaar_hmac, batch_id)` (or `(primary_phone, first_name, dob, batch_id)` when Aadhaar not supplied for minors), while allowing different siblings sharing a parent’s phone to apply cleanly.\n- **DPDP & Minor Consent:** Capture bilingual `EN + TA` `consent_version`, timestamp, media/photo consent, and explicit guardian consent whenever applicant age < 18.',
+    assumptions:
+      '- Siblings in the same family legitimately share a parent’s phone number, so dedup uses child Aadhaar HMAC / child name+DOB rather than blocking by phone alone.',
+    acceptanceCriteria: [
+      {
+        given: 'A parent applies for two children (`Child A` and `Child B`, ages 12 and 15) using the parent’s mobile number',
+        when: 'Both applications are submitted for the same batch',
+        then: 'Both applications are accepted cleanly without false duplicate blocking, each requiring explicit minor guardian consent',
+      },
+      {
+        given: 'A user re-submits an identical active application with the same child `aadhaar_hmac` for the same batch',
+        when: 'FastAPI validates the submission',
+        then: 'The duplicate is rejected with HTTP 409 referencing the existing application number',
+      },
+    ],
+    techNotes:
+      'Fixes legacy `sus_test_schema.sql` defects: `latin1` charset -> `utf8mb4`, plain `gklm_aadhaar_number` -> masked + HMAC, `gklm_idproof` longtext blob -> private S3.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-GURUKULAM-07',
+    title: 'Gurukulam Application Screening, Acceptance & Enrolment State Machine',
+    area: '3.3 Programme & Offering Mgmt',
+    programme: 'Gurukulam',
+    reqType: 'Functional',
+    level: 'L2',
+    priority: 'P0 Must',
+    status: 'Implemented',
+    parentId: 'REQ-GURUKULAM-01',
+    dependsOn: ['REQ-GURUKULAM-05', 'REQ-GURUKULAM-04', 'REQ-AUTHZ-03'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Gurukulam Application & Participant Lifecycle (State Diagram)',
+    story:
+      'Replace Zoho’s loosely enforced status picklist with a deterministic, audited Gurukulam application state machine ending cleanly in `Enrolled`, `NotAccepted`, `Withdrawn`, or `OfferExpired`—promoting accepted candidates atomically into `MEMBERS` and `GURUKULAM_ENROLLMENTS`.',
+    rules:
+      '- **Deterministic Stages:** `Draft -> Submitted -> Shortlisted -> (Waitlisted) -> Accepted -> OfferSent -> OfferAccepted -> (PaymentPending if contribution > 0) -> Enrolled`.\n- **Terminal Outcomes:** `NotAccepted` (staff reject with mandatory reason), `Withdrawn` (applicant withdraws or declines offer), `OfferExpired` (offer SLA elapsed; frees seat for waitlist).\n- **Atomic Enrolment Transaction:** On `Enrolled`, atomically: (1) create/link Child `MEMBERS` row, (2) create/link Parent `MEMBERS` row + `PARENT_OF`/`CHILD_OF` if applicable, (3) issue unique `GKLM-YYYY-NNNN` ID, (4) record `MEMBER_ASSOCIATIONS` (`3.3`, `PARTICIPANT`) + grant `GURUKULAM_PARTICIPANT` role, (5) increment `cohort.enrolled_count`, and (6) log `GURUKULAM_ENROLLED` in `audit_logs`.\n- **Append-Only Remarks:** Internal coordinator/lead remarks never leak to the public tracker.',
+    assumptions:
+      '- Unlike Thulir’s home-visit scholarship pipeline, Gurukulam uses a streamlined screening + offer acceptance + optional contribution flow without home field visits.',
+    acceptanceCriteria: [
+      {
+        given: 'A free Gurukulam batch candidate moves through `Submitted -> Shortlisted -> Accepted -> OfferSent`',
+        when: 'The candidate confirms `Yes` via the offer link',
+        then: 'Status transitions directly to `Enrolled` (skipping `PaymentPending`), assigns `GKLM-YYYY-NNNN`, links `MEMBERS`, and increments `enrolled_count` by 1',
+      },
+      {
+        given: 'A candidate is rejected (`NotAccepted`) or their offer expires (`OfferExpired`)',
+        when: 'The terminal transition commits',
+        then: 'No `GKLM-*` ID, `GURUKULAM_PARTICIPANT` role, or new `MEMBERS` row is created, and the reason/expiry is logged in `audit_logs`',
+      },
+    ],
+    techNotes:
+      'Implemented cleanly as explicit transition table (or BPMN XML definition alongside `thulir-application-recruitment-fixed.bpmn`). Mirrors Zoho `Course_Registration` blueprint while adding `Withdrawn`, `OfferExpired`, and `Enrolled`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-GURUKULAM-08',
+    title: 'One-Time Offer Link (`accept_or_reject`), Contribution Verification & Notifications',
+    area: '3.3 Programme & Offering Mgmt',
+    programme: 'Gurukulam',
+    reqType: 'Functional',
+    level: 'L3',
+    priority: 'P1 Should',
+    status: 'In Review',
+    parentId: 'REQ-GURUKULAM-07',
+    dependsOn: ['REQ-FIN-02', 'REQ-NOTIF-01', 'REQ-PLAT-07'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Gurukulam Application, Parent-Child Link & Enrolment Flow (Sequence)',
+    story:
+      'Modernize Zoho’s `accept_or_reject` form into a secure, single-use expiring offer acceptance link, delegate optional/paid course contributions strictly to `3.7 Finance`, and automate bilingual stage notifications & SLA reminders.',
+    rules:
+      '- **Single-Use Expiring Offer Link:** Moving to `OfferSent` mints a SHA-256-hashed one-time token (`accept_or_reject`) displaying Batch/Cohort name, dates, reporting location, and `Yes / No` decision; burns (`410 Gone`) after submission or SLA expiry (`APP_SETTINGS`, e.g., 72 hours).\n- **Finance-Owned Contribution Flow:** If course `default_contribution_inr > 0` (and not waived by `HEAD_TRUSTEE` approval), `OfferAccepted` moves to `PaymentPending` and shares a `3.7` payment link (`donate.suct.in` / ICICI Eazypay or manual bank transfer verified by Finance); `Enrolled` unlocks strictly upon Finance verification callback.\n- **Waiver Governance:** Full/partial fee waiver requires `GURUKULAM_LEAD` Maker + `HEAD_TRUSTEE`/`TRUSTEE` Checker (`approval_requests`).\n- **Multi-Channel Alerts & SLA:** Dispatch `EN | TA` WhatsApp/SMS/Email/In-App templates on `submitted`, `shortlisted`, `waitlisted`, `offer_sent`, `offer_reminder`, `payment_verified`, `enrolled`, `not_accepted`, and `offer_expired`.',
+    assumptions:
+      '- Reuses Thulir’s `ActionLink` token pattern (`action_links.py`) so no duplicate token infrastructure is introduced.',
+    acceptanceCriteria: [
+      {
+        given: 'An accepted candidate opens their `OfferSent` one-time link and clicks `Yes`',
+        when: 'The request submits successfully',
+        then: 'The token is burned (subsequent opens return HTTP `410 Gone`) and status moves to `PaymentPending` (if paid) or `Enrolled` (if free)',
+      },
+      {
+        given: 'A candidate does not respond before the configured offer expiry deadline',
+        when: 'The expiry worker ticks',
+        then: 'Status transitions to `OfferExpired`, the token invalidates, a polite notice is sent, and the seat returns to the cohort waitlist',
+      },
+    ],
+    techNotes:
+      'Reuses `ActionLink` (`suct-auth/backend/app/core/action_links.py`). Optional `finance_tx_ref` links to `finance_transactions` (`3.7`).',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-GURUKULAM-09',
+    title: 'Camp Stay, Bed / Dormitory Allocation & Daily Meal Headcount Sync',
+    area: '3.3 Programme & Offering Mgmt',
+    programme: 'Gurukulam',
+    reqType: 'Functional',
+    level: 'L2',
+    priority: 'P0 Must',
+    status: 'Implemented',
+    parentId: 'REQ-GURUKULAM-01',
+    dependsOn: ['REQ-GURUKULAM-07', 'REQ-FD-05', 'REQ-FD-06', 'REQ-FD-08'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Gurukulam Camp Stay, Weekly Attendance & Certificate Flow (Sequence)',
+    story:
+      'Automatically connect enrolled residential Gurukulam cohort participants to `3.6 Front Desk & Operations` room/dormitory allotment and daily Kitchen meal counts—replacing disconnected Zoho spreadsheets.',
+    rules:
+      '- **Cohort Block Pre-Booking:** On batch/cohort finalization or individual `Enrolled` event, reserve Rooms/Beds or gender-matched `MenDorm` / `WomenDorm` / `OthersDorm` in `3.6` (`booking_source = GurukulamCohort`, `cohort_or_event_ref = cohort_id`).\n- **Arrival Check-In Sync:** Reception checks in arriving students by `GKLM-YYYY-NNNN` or phone (`REQ-FD-03`), flipping bookings to `CheckedIn` and beds to `Occupied`.\n- **Zero Double-Entry Meals:** Checked-in cohort residents automatically feed daily Breakfast/Lunch/Dinner/Snack headcounts (`REQ-FD-08`) with any dietary notes captured at enrolment.\n- **Dropout/Defer Release:** Moving a participant to `Deferred` or `Discontinued` immediately cancels unconsumed future bed reservations and removes them from projected meal counts.',
+    assumptions:
+      '- Non-residential online-only Gurukulam cohorts skip bed allocation gracefully while still tracking online attendance.',
+    acceptanceCriteria: [
+      {
+        given: '30 enrolled residential Gurukulam students arrive for Cohort `C1` (18 female, 12 male)',
+        when: 'Coordinator assigns gender-segregated dorm beds via `3.6` and Front Desk checks them in',
+        then: 'All 30 beds transition atomically to `Occupied` matching gender rules and daily meal headcount increases by 30 automatically',
+      },
+      {
+        given: 'An enrolled student defers to the next batch before camp starts',
+        when: 'Coordinator updates status to `Deferred`',
+        then: 'Their reserved bed releases immediately back to `Active` for waitlisted replacements and drops from meal projections',
+      },
+    ],
+    techNotes:
+      'Reuses `room_bookings` (`3.5` master / `3.6` check-in) with `cohort_or_event_ref` FK/code. Eliminates duplicate Zoho `Room_Bookings` vs `Dormitory_Booking` silos.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-GURUKULAM-10',
+    title: 'Session / Workshop Attendance, Mentor Feedback & Guardian Alerts',
+    area: '3.3 Programme & Offering Mgmt',
+    programme: 'Gurukulam',
+    reqType: 'Functional',
+    level: 'L2',
+    priority: 'P0 Must',
+    status: 'Implemented',
+    parentId: 'REQ-GURUKULAM-01',
+    dependsOn: ['REQ-GURUKULAM-07', 'REQ-FD-07', 'REQ-NOTIF-01'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Gurukulam Camp Stay, Weekly Attendance & Certificate Flow (Sequence)',
+    story:
+      'Replace Zoho `Course_Student_Attendance` with unified in-person and online session attendance tracking (including Gurukulam Refreshment Camps and linked `3.4` workshops), mentor/participant reflections, and automatic parent/guardian alerts for unexcused absences.',
+    rules:
+      '- **Multi-Mode Attendance:** Supports `InPerson` (captured via `3.6` Front Desk or coordinator roster / `REQ-MEM-14` Member ID, QR, or RFID scan), `Zoom`, and `YouTubeLive` sessions (`GURUKULAM_ATTENDANCE`: `Present | Late | Excused | Absent`).\n- **Live Attendance %:** Automatically recompute `gurukulam_enrollments.attendance_pct` after every marked session and compare against `course.min_attendance_pct_for_cert`.\n- **Guardian Absence Alert:** Optional per-course toggle triggers an automatic `EN | TA` WhatsApp/SMS/Email alert (`guardian_notified = true`) to the linked `PARENT_OF` `member_id` on unexcused absence.\n- **Mentor & Participant Feedback (`GURUKULAM_FEEDBACK`):** Capture session/week ratings, participant reflections, and mentor discipline/progress observations (internal mentor notes hidden from public/student views).',
+    assumptions:
+      '- Coordinators can mark attendance in bulk for an entire cohort session in 1 screen on tablet or laptop.',
+    acceptanceCriteria: [
+      {
+        given: 'Cohort `C1` completes Week 1 session with 27 Present, 2 Excused, and 1 Absent',
+        when: 'Coordinator saves the attendance sheet',
+        then: '`attendance_pct` recalculates across all 30 enrollments and the 1 unexcused student’s linked `PARENT_OF` guardian receives an alert with `guardian_notified = true`',
+      },
+      {
+        given: 'A mentor logs a private observation note on a participant',
+        when: 'The participant or parent views `portal.suct.in`',
+        then: 'Only authorized Gurukulam staff see internal mentor notes; public/participant views remain clean',
+      },
+    ],
+    techNotes:
+      'Tables: `gurukulam_attendance`, `gurukulam_feedback`. Endpoints: `POST /api/v1/gurukulam/sessions/{id}/attendance`, `POST /api/v1/gurukulam/enrollments/{id}/feedback`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-GURUKULAM-11',
+    title: 'Participant Completion, Certificate Issuance & Alumni Progression',
+    area: '3.3 Programme & Offering Mgmt',
+    programme: 'Gurukulam',
+    reqType: 'Functional',
+    level: 'L2',
+    priority: 'P1 Should',
+    status: 'In Review',
+    parentId: 'REQ-GURUKULAM-01',
+    dependsOn: ['REQ-GURUKULAM-10', 'REQ-CERT-05', 'REQ-MEM-07'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Gurukulam Camp Stay, Weekly Attendance & Certificate Flow (Sequence)',
+    story:
+      'Manage the post-enrolment Gurukulam participant lifecycle through completion, deferred/discontinued tracking, automated bulk certificate issuance via `3.9 Certificates`, and smooth transition into SUCT’s Alumni/Volunteer network.',
+    rules:
+      '- **Participant Lifecycle:** `Enrolled -> Attending -> Completed | Deferred | Discontinued -> Alumni` (mirrors Thulir student tracking discipline).\n- **Certificate Eligibility Gate:** At cohort close, list all participants with `attendance_pct >= min_attendance_pct_for_cert`; one-click triggers `POST /api/v1/certificates/batches` (`3.9`, `REQ-CERT-05`) for `GURUKULAM` Completion (or `WORKSHOP` Participation) certificates.\n- **Exception Override:** Issuing a completion certificate below the attendance threshold requires `HEAD_TRUSTEE` Checker override with logged reason.\n- **Alumni Sync on `MEMBERS`:** Completing a cohort marks `completed_date`, adds `ALUMNI` in `MEMBER_ASSOCIATIONS`, updates alumni profile fields on `MEMBERS` (never creating a duplicate account), enabling past participants to return as mentors, volunteers, Thulir referees, or donors.',
+    assumptions:
+      '- Re-enrolling an alumnus into an advanced Gurukulam course creates a new `GURUKULAM_ENROLLMENTS` row under the exact same `member_id`.',
+    acceptanceCriteria: [
+      {
+        given: 'A cohort finishes with 26 students >= 80% attendance and 4 students < 80%',
+        when: '`GURUKULAM_LEAD` runs Cohort Completion & triggers Bulk Certificates',
+        then: '26 `GURUKULAM` completion certificates queue in `3.9`, the 4 below-threshold students are held for review/override, and completed students receive the `ALUMNI` association on their existing `member_id`',
+      },
+      {
+        given: 'A Gurukulam alumnus later volunteers for a new camp or donates',
+        when: 'Staff or `donate.suct.in` links their action',
+        then: 'Everything resolves to the single existing `SUCT-MEM-*` ID with complete Gurukulam, volunteer, and donor history visible in Member 360°',
+      },
+    ],
+    techNotes:
+      'Consumes `3.9` `POST /api/v1/certificates/batches` (`source_entity_type = "GURUKULAM_COHORT"`). Writes `MEMBER_ASSOCIATIONS` (`ALUMNI`).',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-GURUKULAM-12',
+    title: 'Gurukulam Staff Workspace, Bulk Upload & Async Exports',
+    area: '3.3 Programme & Offering Mgmt',
+    programme: 'Gurukulam',
+    reqType: 'Functional',
+    level: 'L2',
+    priority: 'P0 Must',
+    status: 'Implemented',
+    parentId: 'REQ-GURUKULAM-01',
+    dependsOn: ['REQ-GURUKULAM-03', 'REQ-GURUKULAM-07', 'REQ-NOTIF-01'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Gurukulam Bulk Import & Legacy Data Migration Flow (Sequence)',
+    story:
+      'Deliver a unified `/gurukulam` staff workspace matching Thulir’s tabs and UX (`Overview`, `Batches & Cohorts`, `Applications`, `Participants`, `Attendance & Stay`, `Bulk Operations`, `Reports`)—replacing legacy `search-gurukulam.php` and `bulk-upload-gurukulam.php`.',
+    rules:
+      '- **Workspace Tabs:** Overview KPIs (active batches, open seats, pending review, waitlist, enrolled, avg attendance, certificates issued), Batches/Cohorts tree, Applications list + detail drawer, Participants directory, Attendance/Stay roster, Bulk Upload, and Exports.\n- **Parameterized `AND` Search (Fixes Legacy `search-gurukulam.php`):** Filter by `application_no`, name, mobile, `status`, `batch_id`/`cohort_id`, district, referral method, and IST date range (`This FY`/`Last FY` using `m >= 4`, fixing legacy `quarter() == 4` bug!).\n- **Safe Bulk Upload Pipeline (Replaces File-Checkpoint PHP):** Accept `XLSX`/`CSV` with `dry_run=true` preview, column validation, async `HTTP 202` worker job, DB checkpointing, partial-error CSV/ZIP delivery via `NotificationBell`—removing legacy `chmod 0775` temp file handling and hardcoded `gklm_batch.xlsx` filename restrictions.\n- **Async Exports (`report_export_jobs`):** Export `XLSX`, `PDF`, or `CSV` (`domain = "gurukulam"`) with PII masked by default, formula neutralization, and `gurukulam.export.*` audit entries.',
+    assumptions:
+      '- Responsive across desktop, tablet, and mobile viewports matching Thulir’s design system.',
+    acceptanceCriteria: [
+      {
+        given: 'Staff searches applications by `status = Shortlisted` AND `mobile = 9876543210` AND `This FY` in May',
+        when: 'The parameterized query executes',
+        then: 'Only records matching ALL criteria within `Apr 1 – Mar 31 IST` are returned (fixing legacy SQLi, `OR` precedence, and FY bugs)',
+      },
+      {
+        given: 'Lead uploads a 250-row Gurukulam Excel sheet with 4 malformed dates',
+        when: 'Dry-run finishes and Lead commits the import',
+        then: '246 valid rows import cleanly inside DB checkpoints, 4 error rows return inside the downloadable error ZIP via `NotificationBell`, and `GURUKULAM_BULK_IMPORTED` is logged',
+      },
+    ],
+    techNotes:
+      'Replaces `website/search-gurukulam.php` and `bulk-upload-gurukulam-action.php`. Target React feature: `frontend/src/features/gurukulam/`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-GURUKULAM-13',
+    title: 'Legacy Gurukulam Bug Fixes, Encrypted S3 Migration & Audit Trail',
+    area: '3.3 Programme & Offering Mgmt',
+    programme: 'Gurukulam',
+    reqType: 'Functional',
+    level: 'L3',
+    priority: 'P1 Should',
+    status: 'In Review',
+    parentId: 'REQ-GURUKULAM-12',
+    dependsOn: ['REQ-PLAT-04', 'REQ-MEM-06'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Gurukulam Bulk Import & Legacy Data Migration Flow (Sequence)',
+    story:
+      'Migrate historical records from legacy PHP (`gurukulam_application`) and Zoho (`Course_Registration`, `Course_Student_Attendance`) cleanly into the new schema while fixing encoding, document storage, Aadhaar exposure, and audit gaps.',
+    rules:
+      '- **Encoding Fix:** Convert legacy `latin1_swedish_ci` `gurukulam_application` table data to `utf8mb4` so Tamil names/addresses migrate without corruption.\n- **Document & Aadhaar Remediation:** Move files from legacy `/opt/bitnami/uploads/gurukulam-uploads/` and `gklm_idproof` `longtext` blobs into private encrypted S3 (`checksum_sha256`); replace plain `gklm_aadhaar_number` with masked last-4 + `aadhaar_hmac` blind index.\n- **Historical ID Preservation:** Tag migrated rows `is_legacy_import = true`, preserve historical `Gurukulam_ID` values, suppress spammy retroactive welcome notifications, and link matched existing members (or create offline `MEMBERS` with `keycloak_sub = NULL`).\n- **Complete Audit Coverage:** Every legacy migration batch and post-cutover state transition, edit, waiver, export, and certificate action writes immutably to `audit_logs`.',
+    assumptions:
+      '- Legacy plaintext source exports are purged/restricted after checksum-verified S3 migration sign-off.',
+    acceptanceCriteria: [
+      {
+        given: 'Legacy `gurukulam_application` contains plaintext Aadhaar numbers and filesystem/longtext ID proofs',
+        when: 'The migration CLI runs with verification',
+        then: 'All files land in private encrypted S3 with matching SHA-256, plaintext Aadhaar is never copied into the new table (only masked + HMAC), and zero spam notifications are sent',
+      },
+      {
+        given: 'A migrated historical participant has Tamil characters in their name and an existing `Gurukulam_ID`',
+        when: 'Staff opens their record in `/gurukulam`',
+        then: 'Tamil text renders cleanly in `utf8mb4` and their original `Gurukulam_ID` is preserved and searchable',
+      },
+    ],
+    techNotes:
+      'Source schemas inspected in `sus_test_schema.sql` (`gurukulam_application`) and `SUCT_Apps-production.ds` (`Course_Registration`).',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-GURUKULAM-14',
+    title: 'Gurukulam Cohort Analytics, Parent Overlap & Outcome Reporting',
+    area: '3.3 Programme & Offering Mgmt',
+    programme: 'Gurukulam',
+    reqType: 'Functional',
+    level: 'L3',
+    priority: 'P1 Should',
+    status: 'In Review',
+    parentId: 'REQ-GURUKULAM-11',
+    dependsOn: ['REQ-RPT-01', 'REQ-FD-08'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Gurukulam Programme End-to-End Overview (L1)',
+    story:
+      'Feed Trustees and Gurukulam Leads real-time cohort analytics—covering application funnel conversion, seat fill rate, attendance distribution, dropout reasons, demographics, donor-parent overlap, stay/meal costs, and certificates issued.',
+    rules:
+      '- **Core KPIs:** Funnel (`Submitted -> Shortlisted -> Waitlisted -> Accepted -> OfferAccepted -> Enrolled -> Completed`), fill rate (`enrolled_count / max_capacity`), dropout/deferral reasons, average attendance %, certificates issued vs pending, and repeat-participant alumni count.\n- **Demographics & Reach:** District/State distribution (`MASTER_LOCATIONS`), age band, gender mix, school/institution count, and referral source effectiveness.\n- **Cross-Area Trustee Insights:** Count of enrolled participants whose `PARENT_OF` member is also an active SUCT `DONOR` (respecting privacy: aggregate count for leads, financial amounts strictly for Trustee/Finance roles!) plus cohort meal & stay utilization from `3.6`.\n- **Drill-Down & Export:** Every KPI drills down to filtered participant lists matching caller RBAC and exports cleanly via `report_export_jobs`.',
+    assumptions:
+      '- Dashboard queries aggregate in SQL (`GROUP BY`) with IST date/FY filters rather than loading full tables into Python memory.',
+    acceptanceCriteria: [
+      {
+        given: 'A `HEAD_TRUSTEE` opens Gurukulam Analytics for FY `2026-27`',
+        when: 'They filter by Course `GKLM-YOUTH` and District `Chennai`',
+        then: 'Accurate funnel conversion, fill rate, attendance %, certificates issued, and donor-parent overlap count render with drill-down links',
+      },
+      {
+        given: 'A `GURUKULAM_COORDINATOR` views cohort stats',
+        when: 'FastAPI projects analytics fields',
+        then: 'Aggregate attendance and fill metrics display cleanly while individual parent donation amounts remain hidden',
+      },
+    ],
+    techNotes:
+      'Feeds `3.13 Reporting & Analytics` (`REQ-RPT-01`). Endpoint: `GET /api/v1/gurukulam/analytics`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+
+  // =========================================================================
+  // 3.4 ACTIVITY & EVENT MANAGEMENT — STANDALONE, PROGRAMME-LINKED, PAID/FREE
+  // =========================================================================
+  {
+    id: 'REQ-EVT-01',
+    title: 'Standalone & Programme-Linked Event, Workshop & Session Management',
+    area: '3.4 Activity & Event Mgmt',
+    reqType: 'Functional',
+    level: 'L1',
+    priority: 'P0 Must',
+    status: 'In Review',
+    parentId: '',
+    dependsOn: ['REQ-PLAT-01', 'REQ-AUTHZ-02', 'REQ-MEM-04', 'REQ-FIN-01', 'REQ-FD-07', 'REQ-CERT-01', 'REQ-NOTIF-01'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Events, Workshops & Paid/Free Participation Overview (L1)',
+    story:
+      'Provide one unified Event & Activity Management module covering both standalone Trust events (e.g., Annual Day, public gatherings) and programme-linked events/workshops/classes under any SUCT programme—including Thulir (IT Council Workshop, AI Workshop, Spoken English Class online/offline, Thulir Anniversary), Gurukulam (Refreshment Camp), and Spiritual (Sivaratri, Guru Purnima, Zoom Meditations)—with clear Free vs Paid tracking, online/offline/hybrid attendance, and cross-page participation visibility.',
+    rules:
+      '- **Standalone OR Programme-Linked:** Every event sets `scope_type = STANDALONE | PROGRAMME` and optional `programme_code` (`THULIR`, `GURUKULAM`, `SPIRITUAL`, `AMUTHA_BHOJANAM`, `KOSALAI`), so new events/workshops/camps attach cleanly without building separate modules.\n- **Delivery Modes:** Support `OFFLINE` (in-person hall via `3.5`), `ONLINE` (Zoom / YouTube Live), and `HYBRID` (both tracks linked to one event).\n- **Clear Free vs Paid / Contribution Tracking:** Every event and programme offering explicitly declares `pricing_type = FREE | PAID | OPTIONAL_CONTRIBUTION`; all money, verification, and receipts stay exclusively owned by `3.7 Financial Management`.\n- **Unified Attendance & Participation:** Attendance links every participant to `member_id` (plus `thulir_id` / `gurukulam_id` where applicable) and rolls up automatically into Member 360° (`3.2`), the **Thulir Student Page (`REQ-THULIR-18`)**, Gurukulam participant views, `3.9` Certificates, `3.6` Meals, and `3.13` Analytics.',
+    assumptions:
+      '- Single-session events (e.g., Annual Day, Sivaratri, Guru Purnima) and multi-session recurring series (e.g., Spoken English Class, weekly Zoom Meditations) share the same `EVENTS -> EVENT_SESSIONS` model.',
+    acceptanceCriteria: [
+      {
+        given: 'Staff creates a standalone `Annual Day` event, a Thulir `AI Workshop` (Paid, Hybrid), a `Spoken English Class` (Online series), a Gurukulam `Refreshment Camp`, and a Spiritual `Sivaratri` / `Guru Purnima` / `Zoom Meditation` event',
+        when: 'Each event is published and participants register and attend',
+        then: 'All events run on the single `3.4` engine with accurate Free/Paid payment status, Zoom/venue gating, attendance %, certificates, and participation roll-up across Member 360° and Programme pages',
+      },
+      {
+        given: 'A paid Spiritual or Thulir event registrant has not completed payment verification in `3.7`',
+        when: 'They attempt to receive or access the gated Zoom link / confirmed seat',
+        then: 'Access remains blocked in `AwaitingPayment` until `3.7 Finance` verifies payment or an authorized fee waiver is approved',
+      },
+    ],
+    techNotes:
+      'Target backend module: `suct-auth/backend/app/events/` (`models.py`, `schemas.py`, `service.py`, `router.py`, `attendance.py`), frontend `features/events/`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-EVT-02',
+    title: 'Event Taxonomy, Programme Scope, Delivery Modes & Scheduling',
+    area: '3.4 Activity & Event Mgmt',
+    reqType: 'Functional',
+    level: 'L2',
+    priority: 'P0 Must',
+    status: 'In Review',
+    parentId: 'REQ-EVT-01',
+    dependsOn: ['REQ-PLAT-03', 'REQ-PLAT-07'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Events, Pricing, Registrations, Attendance & Participation Schema (ER Diagram)',
+    story:
+      'Allow Event and Programme Leads to define standalone or programme-linked events, single or multi-session series (e.g., Spoken English classes or weekly Zoom meditations), delivery mode, hall/venue reservations, and direct publishing to `suct.in`.',
+    rules:
+      '- **Taxonomy (`EVENT_CATEGORY`):** `WORKSHOP` (e.g., IT Council Workshop, AI Workshop), `CLASS` (e.g., Spoken English Class online/offline), `CAMP` (e.g., Gurukulam Refreshment Camp), `FESTIVAL` (e.g., Sivaratri, Guru Purnima), `MEDITATION` (e.g., Zoom Meditations), `ANNIVERSARY` (e.g., Thulir Anniversary), `ANNUAL_DAY` (Standalone Trust Annual Day), and `MEETING`.\n- **Multi-Session Series (`EVENT_SESSIONS`):** Support 1..N sessions under one parent event (`session_no`, title, mode, start/end timestamps in UTC displayed as `Asia/Kolkata`), avoiding duplicate event cards for recurring classes/meditations.\n- **Venue & Online Adapters:** `OFFLINE`/`HYBRID` events link a hall/room from `3.5 Facilities` (conflict checked); `ONLINE`/`HYBRID` events attach Zoom / YouTube Live references via existing adapters (`app/integrations/zoom.py`).\n- **Unified Website Publishing:** Approved events with `is_published_on_web = true` appear automatically on `suct.in` / `portal.suct.in` with mode badge, date/time, fee badge (`Free` / `₹ amount`), and Register CTA.',
+    assumptions:
+      '- Zoom and YouTube Live are external integration services—never separate management areas.',
+    acceptanceCriteria: [
+      {
+        given: '`THULIR_LEAD` creates a 10-session `Spoken English Class` (`scope_type = PROGRAMME`, `programme_code = THULIR`, `delivery_mode = ONLINE`)',
+        when: 'They publish the event with `is_published_on_web = true`',
+        then: 'One parent event card with 10 scheduled sessions displays on `suct.in` and `portal.suct.in` tagged `Thulir · Online`',
+      },
+      {
+        given: 'An organizer tries to schedule an `OFFLINE` `Annual Day` in a hall already booked or in `Maintenance`',
+        when: 'FastAPI validates the `3.5` venue reference',
+        then: 'The booking conflict is rejected with HTTP 409',
+      },
+    ],
+    techNotes:
+      'Tables: `events`, `event_sessions`. Reuses `app/integrations/zoom.py` and existing YouTube Live configuration.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-EVT-03',
+    title: 'Paid vs Free Event & Programme Pricing, Payment Verification & Fee Waivers',
+    area: '3.4 Activity & Event Mgmt',
+    reqType: 'Functional',
+    level: 'L2',
+    priority: 'P0 Must',
+    status: 'In Review',
+    parentId: 'REQ-EVT-01',
+    dependsOn: ['REQ-FIN-02', 'REQ-FIN-03', 'REQ-AUTHZ-03'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Paid & Free Event Registration, Payment Gate & Waiver Flow (Sequence)',
+    story:
+      'Clearly classify and track whether every Trust event or programme session (including Spiritual paid events/subscriptions and paid Thulir workshops/classes) is Free, Paid, or Optional Contribution—using `3.7 Financial Management` as the sole owner of payment collection and verification.',
+    rules:
+      '- **Explicit Pricing Classification:** Every event and programme offering stores `pricing_type = FREE | PAID | OPTIONAL_CONTRIBUTION`, `fee_amount_inr` (`0` when `FREE`), optional `allow_scholarship_waiver`, and seat-hold expiry window.\n- **Programme-Specific Reality:**\n  - **Spiritual:** Some events/meditations/annual programmes (e.g., Sivaratri / Guru Purnima / subscriptions) are `PAID` or `OPTIONAL_CONTRIBUTION` and require clear per-member paid status tracking.\n  - **Thulir:** While scholarships are funded by SUCT, certain Thulir workshops/classes (e.g., AI Workshop, IT Council Workshop, Spoken English Class) may be `FREE` OR `PAID` with optional fee waiver for eligible scholars.\n- **Strict Single Money Owner (`3.7`):** `3.4` and `3.3` NEVER accept gateway callbacks directly or issue duplicate receipts—every payment flows through `3.7 Finance` (`finance_transactions`) and stores only `finance_tx_ref` + synced `payment_status` (`NotRequired | Pending | Verified | Waived | Refunded`).\n- **Payment Gate:** Paid events mark unverified registrations `AwaitingPayment` and block online joining-link release and final seat confirmation until `payment_status` is `Verified` or `Waived`.',
+    assumptions:
+      '- Free events skip payment entirely (`payment_status = NotRequired`, immediately `Confirmed`).',
+    acceptanceCriteria: [
+      {
+        given: 'A Spiritual `Guru Purnima` event is configured as `PAID` (₹500) and a Thulir `AI Workshop` is configured as `PAID` (₹300) with `allow_scholarship_waiver = true`',
+        when: 'Participants register and one pays online while a Thulir scholar receives an approved waiver',
+        then: 'The paying registrant transitions to `Verified` via `3.7` callback with linked receipt ref, the scholar transitions to `Waived` with approver ID, and unpaid registrants stay blocked in `AwaitingPayment`',
+      },
+      {
+        given: 'A `FREE` `Zoom Meditation` or `Thulir Anniversary` opens registration',
+        when: 'A member registers',
+        then: 'Registration moves straight to `Confirmed` with `payment_status = NotRequired` and zero payment step',
+      },
+    ],
+    techNotes:
+      'Fields on `events` (`pricing_type`, `fee_amount_inr`, `allow_scholarship_waiver`) and `event_registrations` (`payment_status`, `amount_due_inr`, `finance_tx_ref`, `waiver_approved_by`).',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-EVT-04',
+    title: 'Paid Registration Checkout, Receipt Linking & Waiver Governance',
+    area: '3.4 Activity & Event Mgmt',
+    reqType: 'Functional',
+    level: 'L3',
+    priority: 'P1 Should',
+    status: 'In Review',
+    parentId: 'REQ-EVT-03',
+    dependsOn: ['REQ-AUTH-12', 'REQ-NOTIF-01'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Paid & Free Event Registration, Payment Gate & Waiver Flow (Sequence)',
+    story:
+      'Provide reliable checkout handoff, offline cash/UPI recording parity, automatic seat-hold expiry, refund status sync, and audited fee waivers for paid events and programme sessions.',
+    rules:
+      '- **Online & Offline Parity:** Registrants pay online via `donate.suct.in` / ICICI Eazypay (`REQ-FIN-02`) OR staff records cash/UPI/bank in `3.7` (`REQ-FIN-03`); both link `finance_tx_ref` and receipt number back to `EVENT_REGISTRATIONS`.\n- **Seat-Hold Expiry Worker:** Unpaid `AwaitingPayment` holds expire automatically after the configured SLA window (`APP_SETTINGS`, e.g., 24h), moving registration to `Expired` and freeing the seat for the waitlist.\n- **Audited Waiver Workflow:** Fee waivers on paid Thulir/Spiritual/Gurukulam events record `waiver_reason`, `maker_id`, and `checker_id` (`HEAD_TRUSTEE`/`TRUSTEE` or policy-authorized `<PROG>_LEAD` where allowed), never silently zeroing out `fee_amount_inr`.\n- **Refund Sync:** Event cancellations or manual `3.7` ledger refunds (`Refunded` with Step-Up MFA) sync `payment_status = Refunded` onto the registration and notify the member.',
+    assumptions:
+      '- Historical receipts and payment links stay immutable even if an event is cancelled or rescheduled.',
+    acceptanceCriteria: [
+      {
+        given: 'A registrant reserves a seat for a paid `AI Workshop` and fails to pay before `hold_expires_at`',
+        when: 'The expiry worker executes',
+        then: 'Registration moves to `Expired`, the seat releases back to the waitlist, and an expiry notice is sent',
+      },
+      {
+        given: '`THULIR_LEAD` submits a fee waiver for an eligible student on a paid workshop and `HEAD_TRUSTEE` approves',
+        when: 'The approval commits',
+        then: '`amount_due_inr` remains visible for reporting, `payment_status` becomes `Waived`, `waiver_approved_by` and `audit_logs` record the decision, and joining details release automatically',
+      },
+    ],
+    techNotes:
+      'Consumes `3.7` webhook/service hook `on_finance_tx_verified(tx_ref)` and `on_finance_tx_refunded(tx_ref)`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-EVT-05',
+    title: 'Event Registration, Capacity, Eligibility & Online Joining-Link Gating',
+    area: '3.4 Activity & Event Mgmt',
+    reqType: 'Functional',
+    level: 'L2',
+    priority: 'P0 Must',
+    status: 'In Review',
+    parentId: 'REQ-EVT-01',
+    dependsOn: ['REQ-EVT-02', 'REQ-EVT-03', 'REQ-NOTIF-01'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Event & Registration / Attendance Lifecycle (State Diagram)',
+    story:
+      'Control event eligibility, capacity limits, waitlist auto-promotion, duplicate-registration guards, and gated delivery of Zoom / YouTube Live joining links or in-person venue passes.',
+    rules:
+      '- **Eligibility Modes:** Support `PUBLIC` (anyone, auto-matches/creates offline `MEMBERS`), `MEMBERS_ONLY`, `PROGRAMME_ENROLLED` (e.g., active Thulir students for `IT Council Workshop`, Gurukulam alumni/students for `Refreshment Camp`, active Spiritual subscribers for weekly `Zoom Meditations`), or `INVITE_ONLY`.\n- **Registration States:** `Waitlisted`, `AwaitingPayment`, `Confirmed`, `Cancelled`, `Expired` (unique active `(event_id, member_id)` guard).\n- **Concurrency-Safe Capacity:** Enforce `confirmed + held <= max_capacity` using DB row locking; full events route registrants to ranked `Waitlisted`.\n- **Strict Link Gating:** Send Zoom / YouTube Live joining details (or offline QR venue pass) via `EN | TA` `NotificationService` templates ONLY to `Confirmed` registrations (`payment_status` in `NotRequired | Verified | Waived`). Mark `join_link_sent = true` and schedule pre-event reminders (e.g., 24h & 1h before start).',
+    assumptions:
+      '- Re-sending a reminder never duplicates registration or leaks online links to unpaid/cancelled users.',
+    acceptanceCriteria: [
+      {
+        given: 'A `THULIR`-only `IT Council Workshop` has 50 seats and `Confirmed` eligibility checks active `THULIR_STUDENTS`',
+        when: 'An enrolled Thulir student registers while a non-Thulir public visitor tries to register',
+        then: 'The Thulir student confirms immediately while the ineligible visitor receives a clear HTTP 403 eligibility message',
+      },
+      {
+        given: 'A paid `Sivaratri` Zoom event schedules a 1-hour reminder job',
+        when: 'The reminder dispatches',
+        then: 'Only `Confirmed` (`Verified` / `Waived`) registrants receive the Zoom link; `AwaitingPayment` and `Cancelled` rows receive zero link exposure',
+      },
+    ],
+    techNotes:
+      'Table: `event_registrations`. Endpoints: `POST /api/v1/events/{id}/register`, `POST /api/v1/events/{id}/registrations/{reg_id}/cancel`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-EVT-06',
+    title: 'Unified Event & Session Attendance Tracking & Participation History',
+    area: '3.4 Activity & Event Mgmt',
+    reqType: 'Functional',
+    level: 'L2',
+    priority: 'P0 Must',
+    status: 'In Review',
+    parentId: 'REQ-EVT-01',
+    dependsOn: ['REQ-EVT-05', 'REQ-FD-07'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Event Attendance Capture & Cross-Page Participation Roll-Up (Sequence)',
+    story:
+      'Own authoritative attendance across offline halls, online Zoom/YouTube Live sessions, and hybrid events—rolling up per-session marks into event/series participation percentages used for Thulir student tracking, Gurukulam refresh camps, Spiritual events, and `3.9` certificates.',
+    rules:
+      '- **Single Source of Event Participation:** Every attendance row records `event_id`, `session_id`, `member_id`, `capture_mode` (`MANUAL | QR | RFID | ZOOM | YOUTUBE`), `status` (`Present | Late | Excused | Absent | WalkIn`), and optional `duration_minutes` / `joined_at` / `left_at` (`REQ-MEM-14` powers instant Member ID / QR / RFID scan check-in).\n- **Front Desk Capture Split:** Offline/hybrid on-site check-ins captured at `3.6 Front Desk` (`REQ-FD-07`) write straight into the shared `ATTENDANCE_LOGS` model—`3.4` owns final locking, editing, excused flags, and overall status.\n- **Series Attendance Roll-Up:** For multi-session series (e.g., 10-class `Spoken English Class`), auto-recompute `event_registrations.attendance_pct` and `overall_attendance` (`Registered | Attended | Partial | Absent`) after every session save.\n- **Walk-In Auto-Link:** Unregistered walk-ins at standalone or open events search/create canonical `MEMBERS` (`REQ-MEM-04`) and add a `WalkIn` attendance row so no attendee is lost.',
+    assumptions:
+      '- Attendance sheets remain editable by authorized coordinators/leads until the event moves to `Closed`, after which adjustments require logged reason in `audit_logs`.',
+    acceptanceCriteria: [
+      {
+        given: 'A 10-session `Spoken English Class` records a Thulir student as `Present` for 8 sessions, `Late` for 1, and `Absent` for 1',
+        when: 'The final session attendance is saved',
+        then: '`attendance_pct` computes `90.0%`, `overall_attendance` marks `Attended`, and certificate eligibility (`3.9`) unlocks automatically',
+      },
+      {
+        given: 'An unregistered member attends `Annual Day` in person',
+        when: 'Front Desk checks them in via phone/Member QR lookup',
+        then: 'A `WalkIn` attendance record links to their existing `member_id` and updates both `3.6` meal counts and Member 360° history',
+      },
+    ],
+    techNotes:
+      'Shares `attendance_logs` table with `3.6` (`REQ-FD-07`). Unique guard on `(session_id, member_id)` prevents double counting.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-EVT-07',
+    title: 'Online (Zoom / YouTube Live) Attendance Capture & Reconciliation',
+    area: '3.4 Activity & Event Mgmt',
+    reqType: 'Functional',
+    level: 'L3',
+    priority: 'P1 Should',
+    status: 'In Review',
+    parentId: 'REQ-EVT-06',
+    dependsOn: ['REQ-MEM-05'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Event Attendance Capture & Cross-Page Participation Roll-Up (Sequence)',
+    story:
+      'Capture accurate participation logs for online Zoom workshops/meditations and YouTube Live sessions (including duration rules) while safely reconciling unmatched display names without creating duplicate Member records.',
+    rules:
+      '- **Zoom Log Ingestion:** Accept Zoom attendance webhooks or uploaded Zoom CSV exports (`email`, `display_name`, `join_time`, `leave_time`, `duration_minutes`); aggregate multiple reconnects per participant inside the same session.\n- **YouTube Live Check-In:** Provide an optional session-scoped check-in button/code link inside `portal.suct.in` for YouTube Live viewers since YouTube does not expose individual viewer emails.\n- **Duration Threshold:** Configurable minimum presence (e.g., `>= 50%` of session duration) marks `Present`; shorter visits record `Partial`/`Late` for coordinator review.\n- **Unmatched Online Reconciliation Queue:** Unmatched Zoom emails/display names NEVER auto-create duplicate `MEMBERS`; they enter a reconciliation list for the coordinator to map to an existing `member_id` or confirm as a new offline guest.',
+    assumptions:
+      '- Online webhook payloads are HMAC-verified per `REQ-AUTHZ-08`.',
+    acceptanceCriteria: [
+      {
+        given: 'A Zoom CSV for `Zoom Meditation` shows a member rejoined twice (25 min + 30 min in a 60-min session) and one unknown display name `Ramesh K`',
+        when: 'Coordinator imports the CSV',
+        then: 'The member’s total duration sums to `55 min` (`Present`) while `Ramesh K` enters the reconciliation queue with zero duplicate `MEMBERS` created',
+      },
+      {
+        given: 'A viewer attends a `Spoken English` YouTube Live session and submits the live check-in link while logged in',
+        when: 'FastAPI verifies the session window is active',
+        then: 'An idempotent `YOUTUBE` attendance row saves against their `member_id`',
+      },
+    ],
+    techNotes:
+      'Endpoints: `POST /api/v1/events/{id}/sessions/{sid}/zoom-import`, `POST /api/v1/events/{id}/sessions/{sid}/youtube-checkin`, `POST /api/v1/events/attendance/reconcile`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-EVT-08',
+    title: 'Cross-Page Participation Roll-Up, Certificates & Event Analytics',
+    area: '3.4 Activity & Event Mgmt',
+    reqType: 'Functional',
+    level: 'L2',
+    priority: 'P0 Must',
+    status: 'In Review',
+    parentId: 'REQ-EVT-01',
+    dependsOn: ['REQ-EVT-06', 'REQ-CERT-05', 'REQ-RPT-01'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Events, Workshops & Paid/Free Participation Overview (L1)',
+    story:
+      'Expose every member’s event and workshop participation consistently across Member 360°, Programme detail pages (including the Thulir Student page `REQ-THULIR-18`), bulk Certificate generation (`3.9`), and Trustee Event Analytics (`3.13`).',
+    rules:
+      '- **Cross-Page Projections:** One query API serves filtered participation timelines for: (1) **Member 360° (`3.2`)**, (2) **Thulir Student Page (`REQ-THULIR-18`)**, (3) **Gurukulam Participant Page**, and (4) **Spiritual Subscriber Page**—showing event name, scope (`Standalone` / Programme), mode (`Online` / `Offline` / `Hybrid`), attendance %, pricing/payment status (`Free | Paid | Optional`, `Verified | Waived | Pending`), receipt ref, and certificate download link.\n- **One-Click Certificates (`3.9`):** On event `Completed` / `Closed`, trigger `POST /api/v1/certificates/batches` for eligible attendees (`attendance_pct >= min_attendance_pct_for_cert`, `WORKSHOP` / `APPRECIATION` / `GURUKULAM` / `SPIRITUAL`).\n- **Event Analytics (`3.13`):** Track Registered vs Confirmed vs Actually Attended (no-show rate), Online vs Offline vs Hybrid split, Paid vs Free vs Waived counts, collected revenue vs pending/waived (monetary totals restricted to Trustee/Finance roles), meal counts used (`3.6`), and certificates issued.\n- **Async Exports:** Export event rosters, attendance matrices, and summary reports via `report_export_jobs` with PII masked by default and formula neutralization.',
+    assumptions:
+      '- Programme leads see full participation and financial-collection aggregates ONLY for their scoped programme; standalone Trust events are managed by authorized Event/Trust roles.',
+    acceptanceCriteria: [
+      {
+        given: 'A student attends a Thulir `AI Workshop` (`Paid`, `Verified`), a `Spoken English Class` (`Free`, 90% attendance), and standalone `Annual Day` (`Offline`)',
+        when: 'Staff opens the student’s Thulir Student Page OR Member 360° profile',
+        then: 'All three participations appear cleanly with delivery mode, attendance status/%, payment status, receipt link (if paid), and issued certificate link (when completed)',
+      },
+      {
+        given: 'An organizer closes a completed `IT Council Workshop`',
+        when: 'They click Issue Participation Certificates',
+        then: 'Only attendees meeting the configured attendance threshold queue inside `3.9` batch generation and counts reflect in Event Analytics',
+      },
+    ],
+    techNotes:
+      'Endpoints: `GET /api/v1/members/{member_id}/event-participations`, `GET /api/v1/events/analytics`. Consumed by `REQ-THULIR-18` and `3.13 Reporting`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+
+  // =========================================================================
+  // 3.3 THULIR STUDENT PAGE — EVENT & WORKSHOP PARTICIPATION TAB
+  // =========================================================================
+  {
+    id: 'REQ-THULIR-18',
+    title: 'Thulir Student Page — Event & Workshop Participation, Attendance & Payment Tab',
+    area: '3.3 Programme & Offering Mgmt',
+    programme: 'Thulir',
+    reqType: 'Functional',
+    level: 'L3',
+    priority: 'P0 Must',
+    status: 'In Review',
+    parentId: 'REQ-THULIR-03',
+    dependsOn: ['REQ-EVT-08', 'REQ-EVT-03'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Event Attendance Capture & Cross-Page Participation Roll-Up (Sequence)',
+    story:
+      'Display every Thulir student’s complete event, workshop, class, and programme participation history—including IT Council Workshop, AI Workshop, Spoken English Class (online or offline), Thulir Anniversary, and standalone Trust events like Annual Day—directly inside the Thulir Student Detail page (`/thulir/students/:id`) and the student’s own `portal.suct.in` view.',
+    rules:
+      '- **Dedicated `Events & Workshops` Tab:** Add a tab on `/thulir/students/:id` (`ThulirStudentDetail.tsx`) and student self-service view listing all linked `EVENT_REGISTRATIONS` / `ATTENDANCE_LOGS` for that student’s `member_id` (zero duplicate entry inside Thulir!).\n- **Columns Shown Per Participation:** Event Title, Scope (`Thulir` / `Standalone` / other programme), Category (`Workshop | Class | Anniversary | Annual Day | Camp | Festival`), Mode (`Online | Offline | Hybrid`), Session Attendance (`e.g. 9/10 — 90%`, `Present | Late | Excused | Absent | WalkIn`), Pricing & Payment Status (`Free | Paid | Optional`, fee amount, `NotRequired | Pending | Verified | Waived | Refunded`, receipt link if permitted), and Certificate Status / Download link (`3.9`).\n- **Summary KPI Strip:** Show Total Registered, Total Attended, Overall Attendance %, Paid / Waived / Pending Workshop Count, and Certificates Earned.\n- **Quick Actions (Authorized Staff):** `THULIR_LEAD` / assigned `THULIR_COORDINATOR` can filter by year/mode/pricing/status, enroll the student into an upcoming Thulir workshop, jump to the event attendance sheet (`3.4`), or initiate a scholarship fee waiver request for a paid Thulir event.\n- **Privacy & Scope:** Students see ONLY their own participation rows; coordinators see ONLY their assigned students; exact donation records unrelated to event fees stay hidden from non-Finance roles.',
+    assumptions:
+      '- Consumes `REQ-EVT-08` (`GET /api/v1/members/{member_id}/event-participations`) directly so event/attendance data lives once in `3.4` with zero duplication in Thulir tables.',
+    acceptanceCriteria: [
+      {
+        given: 'A Thulir student attended `IT Council Workshop` (Offline, Free), `AI Workshop` (Hybrid, Paid & Verified via `3.7`), `Spoken English Class` (Online, 9/10 sessions), and `Thulir Anniversary` (Offline, Free)',
+        when: '`THULIR_LEAD` or assigned `THULIR_COORDINATOR` opens `/thulir/students/:id` -> `Events & Workshops` tab',
+        then: 'All four rows display with exact mode, attendance %, Paid/Free/Waived badge, receipt ref for the AI Workshop, certificate link, and rolled-up KPI summary',
+      },
+      {
+        given: 'A student is logged into `portal.suct.in`',
+        when: 'They open their own Events & Workshops tab vs attempting another student’s endpoint',
+        then: 'Their own participations, pending paid links, and earned certificates load cleanly while another student’s record returns HTTP 403',
+      },
+    ],
+    techNotes:
+      'Frontend target: new tab in `suct-auth/frontend/src/features/thulir/pages/ThulirStudentDetail.tsx`. Powered by `GET /api/v1/members/{member_id}/event-participations` (`REQ-EVT-08`).',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+
+  // =========================================================================
+  // DEEP PRODUCTION HARDENING SPECS (PASS 3–5): MINOR SAFETY, WISHES ADMIN,
+  // CANCELLATION/REFUNDS, GROUP REG, RECURRENCE, 80G SEPARATION, MUSTER ROLL,
+  // CERT NAME-LOCK & GURUKULAM SAFEGUARDING
+  // =========================================================================
+  {
+    id: 'REQ-MEM-12',
+    title: 'Minor, Dependent & Shared-Household Phone Identity Model',
+    area: '3.2 People & Relationship Mgmt',
+    reqType: 'Functional',
+    level: 'L3',
+    priority: 'P0 Must',
+    status: 'In Review',
+    parentId: 'REQ-MEM-04',
+    dependsOn: ['REQ-MEM-09', 'REQ-AUTH-06'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Member Extended Directory, Consent & Smart-Card Schema (ER Diagram)',
+    story:
+      'Resolve the real-world tension between unique login phone numbers and families with multiple children/dependents by supporting nullable-UNIQUE `primary_phone` for self-login adults alongside a non-unique guardian `contact_phone` for minors and dependents.',
+    rules:
+      '- **Nullable-UNIQUE `primary_phone`:** Only self-login adult/independent members populate `primary_phone` (enforced `UNIQUE` E.164 `+91` for OTP login and safe linking per `REQ-AUTH-06`).\n- **Minor & Dependent Profiles:** Set `is_minor = true` (derived from `dob < 18 yrs` or flagged dependent), `guardian_member_id` (FK → parent/guardian `MEMBERS.id`), and non-unique `contact_phone` (inherited from guardian). Multiple sibling children may share the same parent phone with zero DB unique-constraint errors while retaining distinct `SUCT-MEM-YYYY-NNNN` IDs.\n- **Age-18 Graduation Flow:** When a minor turns 18 and acquires their own mobile number, staff or the member verifies the new phone via OTP, attaches it to `primary_phone`, enables self-service `MEMBER` login, and preserves all historical Gurukulam/Thulir/Event records and `PARENT_OF`/`CHILD_OF` links.\n- **Consent & Communication Guard:** Notifications for minors route strictly to the active `is_primary_guardian` `member_id` unless explicit teen self-contact consent is recorded (Open Decision `dec-2`).',
+    assumptions:
+      '- Linked to Open Decision `dec-2` for final Trust policy on minor consent and age-18 transition.',
+    acceptanceCriteria: [
+      {
+        given: 'A parent (`+919876543210`) enrolls two children (ages 10 and 14) who do not own phones',
+        when: 'Both child profiles are created in `MEMBERS`',
+        then: 'Each child gets a distinct `SUCT-MEM-*` ID with `primary_phone = NULL`, `is_minor = true`, `guardian_member_id = parent.id`, and `contact_phone = +919876543210` without any unique-key conflict',
+      },
+      {
+        given: 'Child A turns 18 and verifies their own phone `+919111122222` via OTP',
+        when: 'The profile transitions to self-login',
+        then: '`primary_phone` updates to `+919111122222`, login is unlocked on the same `member_id`, and all prior camp/event/certificate history stays attached',
+      },
+    ],
+    techNotes:
+      'Columns on `MEMBERS`: `primary_phone` (nullable UK), `contact_phone` (indexed non-UK), `is_minor`, `guardian_member_id`. Resolves conflict between `REQ-AUTH-06` and `REQ-GURUKULAM-06`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-MEM-13',
+    title: 'Routine Wishes Calendar Console, Bereavement Pause & Fallback Delivery',
+    area: '3.2 People & Relationship Mgmt',
+    reqType: 'Functional',
+    level: 'L3',
+    priority: 'P1 Should',
+    status: 'In Review',
+    parentId: 'REQ-MEM-07',
+    dependsOn: ['REQ-PLAT-07', 'REQ-NOTIF-01'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Routine Birthday, Marriage Anniversary & Milestone Wishes Flow (Sequence)',
+    story:
+      'Give Trust coordinators an operational Wishes & Milestones Calendar console to preview upcoming birthdays, marriage anniversaries, and recurring Trust/festival greetings, pause wishes sensitively during family bereavement, de-duplicate joint couple wishes, and fall back gracefully on failed WhatsApp/SMS deliveries.',
+    rules:
+      '- **Upcoming Occasions Calendar:** View today / next 7 days / month previews segmented by `BIRTHDAY`, `MARRIAGE_ANNIVERSARY`, `MEMBER_ANNIVERSARY`, `VOLUNTEER_ANNIVERSARY`, and `FESTIVAL` / `CUSTOM_MILESTONE` with template preview (`EN | TA`).\n- **Quick Scan Member Lookup (`REQ-MEM-14`):** Scan a `Member ID`, QR code, or RFID card inside the Wishes Console to jump straight to that member’s DOB, wedding anniversary date, wish consents, bereavement pause toggle, and wish delivery history.\n- **Bereavement / Sensitivity Pause (`bereavement_pause_until`):** Authorized staff can set a temporary pause date suppressing ALL non-mandatory birthday, anniversary, and festival wishes for a member/household immediately—logged in `audit_logs` and automatically resuming after expiry.\n- **Joint Couple Anniversary Mode:** For married members linked via `SPOUSE_OF`, configurable policy sends either 1 joint household message OR 2 individual messages—preventing awkward duplicate blasts.\n- **Channel Fallback & Daily Digest:** If a primary WhatsApp/SMS wish fails permanently, auto-fallback to verified Email (if opted in); send staff a morning digest of delivered vs failed wishes with manual retry action.',
+    assumptions:
+      '- Bereavement pause never suppresses critical security/OTP/statutory receipt messages (`REQ-NOTIF-04`).',
+    acceptanceCriteria: [
+      {
+        given: 'Staff sets `bereavement_pause_until` for a member whose marriage anniversary falls next week',
+        when: 'The daily wish scheduler runs on that anniversary date',
+        then: 'No anniversary or festival wish is sent (logged as `skipped_paused` in `MEMBER_WISH_LOGS`), and mandatory receipts continue uninterrupted',
+      },
+      {
+        given: 'A birthday WhatsApp message fails permanently due to invalid WhatsApp registration while the member has a verified Email opted in',
+        when: 'The worker handles the failure callback',
+        then: 'A fallback Tamil/English birthday email queues automatically and appears in the staff morning delivery digest',
+      },
+    ],
+    techNotes:
+      'Column `members.bereavement_pause_until`. Endpoints: `GET /api/v1/members/wishes/calendar`, `POST /api/v1/members/{id}/wishes/pause`, `GET /api/v1/members/wishes/report`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-EVT-09',
+    title: 'Event Cancellation, Rescheduling, Refund / Conversion & Post-Event Feedback',
+    area: '3.4 Activity & Event Mgmt',
+    reqType: 'Functional',
+    level: 'L2',
+    priority: 'P1 Should',
+    status: 'In Review',
+    parentId: 'REQ-EVT-01',
+    dependsOn: ['REQ-EVT-03', 'REQ-EVT-05', 'REQ-AUTHZ-03', 'REQ-NOTIF-01'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Event Cancellation, Reschedule & Refund / Conversion Flow (Sequence)',
+    story:
+      'Handle real-world event cancellations and date changes transparently—protecting paid registrants via Maker-Checker approval, offering clear Refund / Seat Transfer / Convert-to-Donation options through `3.7 Finance`, and collecting structured post-event feedback.',
+    rules:
+      '- **Maker-Checker Gate for Paid Events:** Cancelling or rescheduling an event with `Verified` paid registrations requires Lead Maker + `HEAD_TRUSTEE` / `TRUSTEE` Checker approval with Step-Up MFA and mandatory reason.\n- **3 Clear Registrant Choices (`EN | TA` 1-time link / portal):**\n  1. **Refund (`Refunded`):** Queues manual bank refund request inside `3.7 Finance` (per `REQ-FIN-06` Step-Up MFA).\n  2. **Transfer Seat:** Moves the registration and existing `finance_tx_ref` cleanly to the rescheduled date.\n  3. **Convert to Voluntary Donation (`ConvertedToDonation`):** With explicit member consent, records an adjustment in `3.7` (80G eligibility governed by Open Decision `dec-3`).\n- **Post-Event Feedback Survey:** After `Completed`, optionally email/WhatsApp a short rating + comments survey (plus testimonial publication consent checkbox feeding `3.10 Content`).\n- **Immutable Audit & History:** Cancelled events remain archived (`status = Cancelled`) with full registration/resolution trail.',
+    assumptions:
+      '- Exact refund cutoff tiers and partial refund rules remain pending confirmation in Open Decision `dec-4`.',
+    acceptanceCriteria: [
+      {
+        given: 'A paid `Guru Purnima` event with 40 verified registrants must be rescheduled due to venue unavailability',
+        when: 'Lead initiates reschedule and `HEAD_TRUSTEE` approves',
+        then: 'All 40 registrants receive an `EN | TA` notice offering Refund, Transfer Seat, or Convert to Donation, and every selected outcome syncs back with `3.7 Finance` and `audit_logs`',
+      },
+      {
+        given: 'An event concludes and the feedback survey is enabled',
+        when: 'An attendee submits a 5-star rating without checking testimonial consent',
+        then: 'The feedback feeds event analytics (`3.13`) while public website testimonial reuse (`3.10`) remains blocked',
+      },
+    ],
+    techNotes:
+      'Table: `event_feedback`. Endpoints: `POST /api/v1/events/{id}/cancel`, `POST /api/v1/events/{id}/reschedule`, `POST /api/v1/events/{id}/registrations/{reg_id}/resolution`, `POST /api/v1/events/{id}/feedback`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-EVT-10',
+    title: 'Group / Family Registration, Accompanying Guests & Minor Safety Consent',
+    area: '3.4 Activity & Event Mgmt',
+    reqType: 'Functional',
+    level: 'L3',
+    priority: 'P1 Should',
+    status: 'In Review',
+    parentId: 'REQ-EVT-05',
+    dependsOn: ['REQ-MEM-12', 'REQ-EVT-03'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Events, Pricing, Registrations, Attendance & Participation Schema (ER Diagram)',
+    story:
+      'Enable a parent or family member to register themselves, their spouse, and their children (or anonymous event guests for open Trust events like `Annual Day` or `Sivaratri`) in one unified transaction with minor guardian consent and per-person dietary notes.',
+    rules:
+      '- **Individual Person Integrity:** Each family member registered receives their own `EVENT_REGISTRATIONS` row linked to their distinct `member_id` (plus `registered_by_member_id` recording the booking parent/donor). Anonymous walk-in extras at open events stay in accompanying-guest counts.\n- **Consolidated Paid Checkout:** One `3.7 Finance` payment transaction covers the group (`amount_due_paise` summed across attendees in exact paise) and updates all linked registrations atomically upon verification.\n- **Mandatory Minor Safety Consent:** Any registrant with `is_minor = true` (age < 18) requires explicit `guardian_consent_recorded = true` and active emergency contact phone before confirming.\n- **Dietary & Meal Integration:** Per-attendee dietary notes aggregate cleanly into `3.6` Kitchen meal headcounts (`REQ-FD-08`).',
+    assumptions:
+      '- Capacity row-locking reserves all seats in the group atomically (all-or-waitlist; no partial silent drops).',
+    acceptanceCriteria: [
+      {
+        given: 'A donor registers themselves, their spouse, and 2 minor children for `Annual Day` (or paid `Sivaratri`)',
+        when: 'They check minor guardian consent, enter dietary preferences, and complete one checkout',
+        then: '4 separate `EVENT_REGISTRATIONS` rows link to 4 distinct `member_id`s sharing `registered_by_member_id` and the single `finance_tx_ref`, and meal counts increment by 4',
+      },
+      {
+        given: 'A group registration includes a 12-year-old without `guardian_consent_recorded`',
+        when: 'The form submits',
+        then: 'FastAPI rejects confirmation with HTTP 422 until guardian consent is explicitly checked',
+      },
+    ],
+    techNotes:
+      'Columns on `event_registrations`: `registered_by_member_id`, `registration_source = FAMILY_GROUP`, `guardian_consent_recorded`, `dietary_notes`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-EVT-11',
+    title: 'Recurring Event Series, Single-Occurrence Edits & Calendar (.ics) Invites',
+    area: '3.4 Activity & Event Mgmt',
+    reqType: 'Functional',
+    level: 'L3',
+    priority: 'P1 Should',
+    status: 'In Review',
+    parentId: 'REQ-EVT-02',
+    dependsOn: [],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Events, Pricing, Registrations, Attendance & Participation Schema (ER Diagram)',
+    story:
+      'Support recurring schedules such as weekly `Zoom Meditations` (every Sunday 6 AM) and multi-week `Spoken English Class` series (Tue/Thu 7 PM) without manual session-by-session creation—allowing single-date skips/reschedules and downloadable `.ics` calendar invites.',
+    rules:
+      '- **Recurrence Generator:** Create `EVENT_SESSIONS` from weekly/bi-weekly/custom weekday rules + count or end date in `Asia/Kolkata` timezone.\n- **Single vs Future Occurrence Editing:** Skip or reschedule ONE date (e.g., public holiday) without rewriting prior completed sessions or disturbing recorded attendance.\n- **`.ics` Calendar Invite Attachment:** Attach valid RFC 5545 `.ics` file (`Asia/Kolkata` TZID, Zoom link included ONLY for `Confirmed` paid/free registrants) on confirmation emails and expose a 1-click `Add to Calendar` download inside `portal.suct.in`.\n- **Per-Session Reminders:** Automated reminders trigger per upcoming non-cancelled session rather than repeating completed ones.',
+    assumptions:
+      '- Modifying future recurring sessions never erases past `ATTENDANCE_LOGS`.',
+    acceptanceCriteria: [
+      {
+        given: '`THULIR_LEAD` configures a 12-session `Spoken English Class` every Tue/Thu at 19:00 IST and later skips Session 5 for a festival holiday',
+        when: 'They reschedule only Session 5 to Friday',
+        then: 'Sessions 1–4 and 6–12 remain unchanged, Session 5 shifts with an updated `.ics` notice sent to confirmed registrants, and existing attendance stays intact',
+      },
+      {
+        given: 'A paid registrant cancels before payment verification',
+        when: 'They request an `.ics` download',
+        then: 'No Zoom joining URL is embedded in any `.ics` file until `payment_status` is `Verified` or `Waived`',
+      },
+    ],
+    techNotes:
+      'Endpoint: `POST /api/v1/events/{id}/sessions/generate`, `PATCH /api/v1/events/{id}/sessions/{sid}`, `GET /api/v1/events/{id}/calendar.ics`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-EVT-12',
+    title: 'Event Fee vs Donation Tax Separation (80G Guardrail) & Sponsorship Tracking',
+    area: '3.4 Activity & Event Mgmt',
+    reqType: 'Constraint',
+    level: 'L3',
+    priority: 'P0 Must',
+    status: 'In Review',
+    parentId: 'REQ-EVT-03',
+    dependsOn: ['REQ-FIN-04', 'REQ-CMPL-01'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Events, Pricing, Registrations, Attendance & Participation Schema (ER Diagram)',
+    story:
+      'Prevent statutory tax-compliance violations by strictly separating non-80G mandatory event/workshop/camp fees from voluntary 80G-eligible donations, while tracking event sponsors/underwriters cleanly for accurate Event P&L reporting.',
+    rules:
+      '- **Mandatory Fee ≠ 80G Donation:** Under Indian Income Tax rules, mandatory fees for services/workshops/tickets/stays (`finance_purpose_type = EVENT_FEE | CAMP_CONTRIBUTION | ACCOMMODATION_FEE`) default to `is_80g_allowed = false`, forcing `3.7 Finance` to issue a **non-80G receipt** regardless of user checkbox (Open Decision `dec-3`).\n- **Exact Money Parity (`BIGINT paise`):** All event fees, stay charges, and Gurukulam contributions store exact integer paise (`fee_amount_paise`, `amount_due_paise`) matching `3.7` `finance_transactions`—floating-point math is prohibited.\n- **Event Sponsorship Linkage:** Voluntary donor sponsorships underwriting `Annual Day`, `IT Council Workshop` meals, or `Sivaratri` arrangements remain `DONATION` rows inside `3.7` tagged with optional `linked_event_id` so Finance reports true Event Revenue vs Sponsorships vs Expenses without counting sponsors as ticket attendees.',
+    assumptions:
+      '- Final statutory interpretation of `OPTIONAL_CONTRIBUTION` events awaits SUCT tax advisor confirmation (`dec-3`).',
+    acceptanceCriteria: [
+      {
+        given: 'A participant pays ₹300 mandatory fee for `AI Workshop` (`is_80g_allowed = false`)',
+        when: '`3.7 Finance` issues the receipt',
+        then: '`eligible_80g` is forcibly locked to `false` and the PDF omits 80G tax-exemption text while recording the payment cleanly',
+      },
+      {
+        given: 'A donor sponsors ₹25,000 for `Annual Day` food (`finance_purpose_type = DONATION`, `linked_event_id = annual_day`)',
+        when: 'Finance and Trustees open Event P&L',
+        then: 'The ₹25,000 displays under Event Sponsorships (eligible for 80G per `3.7` rules) separately from ticket registrations and attendee counts',
+      },
+    ],
+    techNotes:
+      'Linked to Open Decision `dec-3`. Exact `BIGINT` paise columns enforced across `events`, `event_registrations`, `room_bookings`, and `gurukulam_courses`.',
+    owner: 'Surya',
+    tags: ['Phase 1', 'Compliance'],
+  },
+  {
+    id: 'REQ-FD-12',
+    title: 'Minor Pickup Verification, Emergency Muster Roll & Incident / Lost-and-Found',
+    area: '3.6 Front Desk & Operations',
+    reqType: 'Functional',
+    level: 'L2',
+    priority: 'P1 Should',
+    status: 'In Review',
+    parentId: 'REQ-FD-01',
+    dependsOn: ['REQ-FD-02', 'REQ-MEM-09', 'REQ-PLAT-04', 'REQ-NOTIF-01'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Campus Minor Pickup, Emergency Muster Roll & Incident Flow (Sequence)',
+    story:
+      'Protect visitors, minors, and Trust staff during busy campus days (`Annual Day`, `Gurukulam Refreshment Camp`, `Sivaratri`) with authorized minor pickup verification, a 1-tap live Emergency Muster Roll, and an incident / lost-and-found register.',
+    rules:
+      '- **Authorized Minor Pickup Gate:** Checking out a minor (`is_minor = true`) checks `MEMBER_RELATIONSHIPS` (`is_primary_guardian` / `EMERGENCY_CONTACT`) before releasing; unlisted persons trigger immediate block + call to primary guardian + escalation to `MAGARAGAM_MANAGER`.\n- **1-Tap Live Emergency Muster Roll:** Mobile/print roster unioning every active `CheckedIn` visitor + accompanying guest + resident cohort student + on-site event check-in with room/bed number and emergency phone for fire/medical evacuation.\n- **Incident & Lost-and-Found Log (`CAMPUS_INCIDENTS`):** Capture category (`MEDICAL | SAFETY | SECURITY | PROPERTY | LOST_FOUND`), severity (`LOW | MEDIUM | HIGH | CRITICAL`), description, optional private encrypted S3 photo, assigned owner, and resolution status; `HIGH`/`CRITICAL` immediately alerts `MAGARAGAM_MANAGER` and `HEAD_TRUSTEE`.',
+    assumptions:
+      '- Muster roll stays cached/fast (`< 2s`) for mobile reception tablets during peak festival crowds.',
+    acceptanceCriteria: [
+      {
+        given: 'An unlisted acquaintance attempts to pick up a 13-year-old attending a Gurukulam camp',
+        when: 'Reception runs pickup verification',
+        then: 'Checkout is blocked, the authorized guardian list displays clearly, and escalation notifies the primary guardian and `MAGARAGAM_MANAGER`',
+      },
+      {
+        given: 'A campus evacuation drill runs during `Annual Day` with 180 checked-in attendees and 22 residents',
+        when: 'Reception taps `Emergency Muster Roll`',
+        then: 'A single printable/mobile roster lists all 202 individuals with location/room and emergency contact within `< 2s`',
+      },
+    ],
+    techNotes:
+      'Endpoints: `GET /api/v1/front-desk/minors/{member_id}/authorized-pickups`, `GET /api/v1/front-desk/muster-roll`, `POST/PATCH /api/v1/front-desk/incidents`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-CERT-11',
+    title: 'Certificate Name-Lock Check & External Guest Speaker Mapping',
+    area: '3.9 Certificate & Credential',
+    reqType: 'Functional',
+    level: 'L3',
+    priority: 'P1 Should',
+    status: 'In Review',
+    parentId: 'REQ-CERT-04',
+    dependsOn: ['REQ-MEM-04'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Single & Batch Certificate Issuance Flow (Sequence)',
+    story:
+      'Eliminate avoidable spelling re-issues before serial numbers are burned by running pre-issue name validation/confirmation, and handle external guest speakers or trainers cleanly without creating orphan non-Member certificates.',
+    rules:
+      '- **Pre-Issue Name Quality Guard:** Flag recipient names that are blank, single-letter, contain stray punctuation/digits, or mix broken encoding prior to approval; optional 48h self-confirm link allows attendees/students to verify their exact certificate display name before batch generation.\n- **External Guest Speakers / Trainers:** Issuing an `APPRECIATION` or speaker certificate to a non-member external guest creates a lightweight offline `MEMBERS` record (`association_type = GUEST`, `keycloak_sub = NULL`) first—never issuing orphan certificates with `member_id = NULL`.\n- **Tamil / English Dual-Script Support:** Optionally store `display_name_override` (e.g., expanded initial `"Surya R."` → `"R. Surya Kumar"`) without overwriting legal profile fields.',
+    assumptions:
+      '- `display_name_override` changes are audited and approved alongside the certificate batch.',
+    acceptanceCriteria: [
+      {
+        given: 'A batch of 60 Gurukulam certificates contains 2 names with stray digits/encoding errors',
+        when: 'Lead runs pre-issue validation',
+        then: 'Those 2 rows are flagged for correction before any serial number is consumed, avoiding unnecessary `Superseded` re-issues',
+      },
+      {
+        given: 'An external AI trainer (not yet in SUCT) receives a speaker Appreciation certificate',
+        when: 'Staff creates the certificate',
+        then: 'An offline `GUEST` `MEMBERS` record is created/deduped first so the certificate links cleanly to a valid `member_id`',
+      },
+    ],
+    techNotes:
+      'Optional column `certificates.display_name_override`; validation runs inside batch preflight API before `cert_number_counters` increment.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-GURUKULAM-15',
+    title: 'Minor Safeguarding, Authorized Pickup, Health/Allergy & Emergency Info',
+    area: '3.3 Programme & Offering Mgmt',
+    programme: 'Gurukulam',
+    reqType: 'Functional',
+    level: 'L3',
+    priority: 'P0 Must',
+    status: 'In Review',
+    parentId: 'REQ-GURUKULAM-10',
+    dependsOn: ['REQ-MEM-12', 'REQ-FD-12', 'REQ-PLAT-04'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Campus Minor Pickup, Emergency Muster Roll & Incident Flow (Sequence)',
+    story:
+      'Safeguard overnight residential Gurukulam minors by capturing encrypted medical/allergy notes, dietary restrictions, authorized pickup guardians, and emergency contacts—strictly time-scoped to active camp dates.',
+    rules:
+      '- **Encrypted Health & Allergy Profile:** Store optional allergies, chronic conditions, and current medications encrypted via `AES-256-GCM` (`SecretBox`).\n- **Time-Scoped Access:** Only assigned `GURUKULAM_COORDINATOR`, `GURUKULAM_LEAD`, camp medical contact, and `MAGARAGAM_MANAGER` can view unmasked medical notes—and ONLY during the active cohort date window (+24h buffer); records auto-mask outside camp dates and every view writes an `audit_logs` entry.\n- **Dietary Sync to Kitchen (`3.6`):** Non-sensitive allergy/dietary flags (e.g., `No Nuts`, `No Dairy`, `Jain`) surface on `3.6` Kitchen meal cards without exposing diagnoses.\n- **Authorized Departure Pickup:** Integrates directly with `REQ-FD-12` so camp check-out verifies authorized `PARENT_OF` / `GUARDIAN_OF` / `EMERGENCY_CONTACT` links.',
+    assumptions:
+      '- Parents explicitly consent to temporary camp medical-info storage under DPDP Act 2023 during application (`REQ-GURUKULAM-06`).',
+    acceptanceCriteria: [
+      {
+        given: 'A parent records a nut allergy and two authorized pickup guardians for their minor child in Cohort `C1`',
+        when: 'Camp runs (`start_date` to `end_date`)',
+        then: 'Kitchen sees the `No Nuts` dietary flag, assigned coordinator sees the encrypted allergy note (view audited), and Front Desk enforces the authorized pickup list on departure',
+      },
+      {
+        given: 'Cohort `C1` ended 3 days ago',
+        when: 'A coordinator re-opens the participant record',
+        then: 'Medical notes are auto-masked outside the active camp window',
+      },
+    ],
+    techNotes:
+      'Encrypted columns on `gurukulam_enrollments` (`medical_notes_enc`, `dietary_flags_json`, `emergency_contact_phone`). Access audited via `GURUKULAM_MEDICAL_VIEWED`.',
+    owner: 'Surya',
+    tags: ['Phase 1', 'Compliance'],
+  },
+
+  // =========================================================================
+  // 3.5 FACILITY & RESOURCE MANAGEMENT + ONLINE ROOM BOOKING — L1 / L2 / L3
+  // =========================================================================
+  {
+    id: 'REQ-FAC-01',
+    title: 'Facility, Room, Hall, Resource & Online Room Booking Management',
+    area: '3.5 Facility & Resource Mgmt',
+    reqType: 'Functional',
+    level: 'L1',
+    priority: 'P0 Must',
+    status: 'In Review',
+    parentId: '',
+    dependsOn: ['REQ-PLAT-01', 'REQ-AUTHZ-02', 'REQ-MEM-04', 'REQ-FIN-01', 'REQ-NOTIF-01', 'REQ-CMPL-01'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Facility, Room Management & Online Booking Overview (L1)',
+    story:
+      'Provide one unified Facility & Resource Management platform owning SUCT’s buildings, rooms, beds, gender-segregated dormitories, halls, reusable equipment, maintenance work orders, AND self-service **Online Room Booking** (`suct.in` / `portal.suct.in`)—feeding seamlessly into Front Desk (`3.6`), Events (`3.4`), Gurukulam (`3.3`), and Finance (`3.7`).',
+    rules:
+      '- **Master Ownership Boundary (`3.5` vs `3.6`):** `3.5` owns physical buildings, rooms, beds, halls, pricing tiers, blackout dates, reusable resources, maintenance work orders, and self-service online bookings; `3.6 Front Desk` owns on-site arrival check-in, room transfers, housekeeping `Cleaning` clearance, and daily meal counts.\n- **Unified Inventory Across All Channels:** Online bookings (`suct.in` / `portal.suct.in`), Front Desk walk-ins (`3.6`), Gurukulam cohort reservations (`3.3`), and Event hall reservations (`3.4`) ALL draw from the exact same `FACILITY_ROOMS` / `FACILITY_BEDS` tables with row-level locks preventing double-booking.\n- **Single Money Owner (`3.7`):** Stay fees, deposits, and refunds flow strictly through `3.7 Financial Management` in exact `BIGINT` paise with non-80G `ACCOMMODATION_FEE` guardrail (`dec-3`).\n- **Maintenance Auto-Block:** Any active safety/habitability work order immediately blocks that room/bed/hall from both online booking and Front Desk allotment.\n- **Full Auditability:** Every price change, blackout block, approval, booking, cancellation, equipment handover, and maintenance closure writes to `audit_logs`.',
+    assumptions:
+      '- Existing legacy Zoho `Rooms`, `Beds`, `Dormitory_Master`, `Room_Bookings`, and `sus_accommodation_details` records migrate into this unified schema (`REQ-FD-10`).',
+    acceptanceCriteria: [
+      {
+        given: 'A campus room/bed is configured as `is_online_bookable = true` under a building and floor in `3.5`',
+        when: 'An online guest books it on `suct.in` while Front Desk checks walk-in availability for the same dates',
+        then: 'Both channels read the exact same live inventory with row-level locks preventing any double-booking',
+      },
+      {
+        given: 'A maintenance work order is opened for Room 204 marking it `Maintenance`',
+        when: 'Any online user, event coordinator, or receptionist queries availability for Room 204',
+        then: 'Room 204 is excluded automatically across all channels until the repair closes and housekeeping clears `Cleaning`',
+      },
+    ],
+    techNotes:
+      'Target backend module: `suct-auth/backend/app/facilities/` (`models.py`, `availability.py`, `booking_service.py`, `maintenance.py`, `router.py`, `public_router.py`), frontend `features/facilities/` + public `/stay` booking route.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-FAC-02',
+    title: 'Buildings, Floors, Rooms, Dormitories, Halls & Bed Master Catalog',
+    area: '3.5 Facility & Resource Mgmt',
+    reqType: 'Functional',
+    level: 'L2',
+    priority: 'P0 Must',
+    status: 'In Review',
+    parentId: 'REQ-FAC-01',
+    dependsOn: ['REQ-PLAT-04'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Facilities, Rooms, Beds, Online Bookings, Resources & Maintenance Schema (ER Diagram)',
+    story:
+      'Maintain SUCT’s complete physical hierarchy (`Building → Floor → Room / Dormitory / Hall → Bed`) with amenities, photos, accessibility flags, gender rules, occupancy limits, and exact `BIGINT` paise pricing.',
+    rules:
+      '- **Entity Hierarchy:** `FACILITY_BUILDINGS` (`building_code`, `name`, `campus_zone`, `floor_count`) → `FACILITY_ROOMS` (`room_code`, `floor_no`, `room_category = Room | MenDorm | WomenDorm | OthersDorm | Hall`, `total_beds`, `seating_capacity`, `is_online_bookable`, `requires_approval`, `is_accessible`, `amenities_json`, `photos_s3_keys_json`) → `FACILITY_BEDS` (`bed_no`, `operational_status`).\n- **Exact Money Storage:** `charge_per_bed_paise` and `charge_per_room_paise` stored as `BIGINT` paise (matching `3.7 Finance`).\n- **Unique Codes & Safe Retirement:** Enforce unique `building_code`, `room_code`, and `(room_id, bed_no)`; rooms/beds with booking history can only be set `Inactive`—never hard-deleted.\n- **Photo & Asset Validation:** Room preview photos validated for MIME/magic bytes and size limits prior to storage.',
+    assumptions:
+      '- Dining hall, auditorium, seminar rooms, and classrooms use `room_category = Hall` with `total_beds = 0` and `seating_capacity > 0`.',
+    acceptanceCriteria: [
+      {
+        given: '`MAGARAGAM_MANAGER` creates Building `MAIN-A`, Room `A-101` (2 beds, AC, wheelchair accessible, online bookable, ₹400/bed), and `Auditorium-1` (capacity 250)',
+        when: 'They save the catalog entries',
+        then: 'Both rooms persist with exact `BIGINT` paise rates (`40000`), generated beds `B1`/`B2`, and appear cleanly in `3.5`/`3.6`/`3.4` pickers',
+      },
+      {
+        given: 'Room `A-101` has historical bookings',
+        when: 'Staff attempts to delete `A-101`',
+        then: 'Hard delete is blocked with HTTP 409 instructing the user to mark it `Inactive`',
+      },
+    ],
+    techNotes:
+      'Tables: `facility_buildings`, `facility_rooms`, `facility_beds`. Endpoints: `GET/POST/PATCH /api/v1/facilities/buildings`, `/rooms`, `/beds`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-FAC-03',
+    title: 'Room Pricing Tiers, Event Blackout Blocks & Online Visibility Rules',
+    area: '3.5 Facility & Resource Mgmt',
+    reqType: 'Functional',
+    level: 'L3',
+    priority: 'P1 Should',
+    status: 'In Review',
+    parentId: 'REQ-FAC-02',
+    dependsOn: ['REQ-PLAT-07'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Facilities, Rooms, Beds, Online Bookings, Resources & Maintenance Schema (ER Diagram)',
+    story:
+      'Let Trust managers configure Member vs Guest vs Student/Cohort rate tiers, free-stay eligibility rules, festival/event blackout blocks, stay-duration caps, and booking lead-time windows without code deployments.',
+    rules:
+      '- **Configurable Rate Tiers (`APP_SETTINGS` / tier JSON):** Support distinct exact-paise rates for `Member / Donor`, `General Guest`, `Gurukulam / Thulir Participant` (free or subsidized), and `Volunteer / Staff`.\n- **Blackout Blocks (`FACILITY_BLACKOUTS`):** Block specific rooms/dorms/halls across date ranges for `Annual Day`, `Guru Purnima`, `Sivaratri`, Gurukulam camps, VIP visits, or deep cleaning—immediately hiding them from public online search.\n- **Online Policy Guardrails:** Configure `min_lead_hours`, `max_advance_days` (e.g., 90 days), `max_stay_nights` (e.g., 14 nights), and per-room `requires_approval` (instant confirm vs manager approval queue).\n- **Conflict Alert on New Blackout:** Adding a blackout that overlaps existing `Confirmed` online bookings alerts `MAGARAGAM_MANAGER` immediately rather than silently cancelling stays.',
+    assumptions:
+      '- Final public vs Member rate tiers and approval defaults are confirmed in Open Decision `dec-5`.',
+    acceptanceCriteria: [
+      {
+        given: '`MAGARAGAM_MANAGER` places a blackout on `WomenDorm-1` for `2026-05-10` to `2026-05-15` (`Gurukulam Refreshment Camp`)',
+        when: 'A public guest searches online stay availability for `2026-05-12`',
+        then: '`WomenDorm-1` is excluded from public online results while Gurukulam cohort block booking (`3.3`) proceeds normally',
+      },
+      {
+        given: 'A public guest tries to book 30 nights or 180 days ahead when policy caps are `max_stay_nights = 14` and `max_advance_days = 90`',
+        when: 'FastAPI validates the booking request',
+        then: 'Request is rejected with HTTP 422 explaining the applicable stay-limit rule',
+      },
+    ],
+    techNotes:
+      'Table: `facility_blackouts`. Policy keys stored under `scope = MAGARAGAM` in `app_settings` (`REQ-PLAT-07`).',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-FAC-04',
+    title: 'Self-Service Online Room & Dormitory Booking Portal (suct.in / portal.suct.in)',
+    area: '3.5 Facility & Resource Mgmt',
+    reqType: 'Functional',
+    level: 'L2',
+    priority: 'P0 Must',
+    status: 'In Review',
+    parentId: 'REQ-FAC-01',
+    dependsOn: ['REQ-FAC-02', 'REQ-PLAT-03', 'REQ-AUTH-05', 'REQ-NOTIF-01'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Online Room & Dormitory Booking, Payment & Check-In Flow (Sequence)',
+    story:
+      'Provide a mobile-friendly online room and dormitory booking portal on `suct.in/stay` (public guests via OTP gate) and `portal.suct.in` (logged-in Members/Donors) with live availability search, transparent pricing, optional manager approval, confirmation pass/QR, and direct handoff to `3.6 Front Desk` check-in.',
+    rules:
+      '- **Search Experience:** Filter by `check_in_date`, `check_out_date`, guest count, gender, category (`Room`, `MenDorm`, `WomenDorm`, `OthersDorm`), and `wheelchair accessible`; display live available bed/room counts, amenities, photos, exact ₹ rate, and approval badge (`Instant Confirm` vs `Approval Required`).\n- **Public Guest & Member Parity:** Logged-in Members auto-prefill profile and see Member rates + past/upcoming bookings under `portal.suct.in`; public guests verify mobile/email via OTP (`REQ-AUTH-05`) and match/create an offline `MEMBERS` record (`REQ-MEM-04`, zero duplicates!).\n- **Unique Booking Pass & QR:** Upon `Confirmed`, issue `RMB-YYYYMMDD-NNNN` with unique `qr_pass_token` delivered via `EN | TA` WhatsApp/SMS/Email (plus campus directions & check-in/out instructions).\n- **Seamless Front Desk Handoff (`REQ-MEM-14`):** Reception scans the booking `qr_pass_token`, OR the guest’s Member ID / QR code / RFID card via `<MemberQuickScanBar />`, to prefill walk-in room bookings OR convert `Confirmed → CheckedIn` in one tap without re-entering guest details.',
+    assumptions:
+      '- Online booking supports both full private rooms and individual beds inside shared gender-segregated dormitories.',
+    acceptanceCriteria: [
+      {
+        given: 'An unauthenticated visitor opens `/stay` on mobile, searches 2 nights for 1 female guest, verifies OTP, and completes booking',
+        when: 'The booking reaches `Confirmed`',
+        then: 'Their profile matches/creates a single `MEMBERS` ID, a `RMB-YYYYMMDD-NNNN` booking pass + QR code is sent via WhatsApp/Email, and no portal password setup is forced',
+      },
+      {
+        given: 'The guest arrives at campus reception with their QR pass',
+        when: 'Reception scans it in `3.6 Front Desk`',
+        then: 'All guest, room/bed, payment, and meal details prefill and check-in completes in 1 click (`Confirmed → CheckedIn`)',
+      },
+    ],
+    techNotes:
+      'Public route `/stay` and authenticated route `/portal/bookings`. Endpoints: `GET /api/v1/public/facilities/search`, `POST /api/v1/public/facilities/bookings`, `GET /api/v1/facilities/bookings/mine`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-FAC-05',
+    title: 'Online Availability Engine, Concurrency Holds & Race-Condition Protection',
+    area: '3.5 Facility & Resource Mgmt',
+    reqType: 'Non-Functional',
+    level: 'L3',
+    priority: 'P0 Must',
+    status: 'In Review',
+    parentId: 'REQ-FAC-04',
+    dependsOn: ['REQ-FAC-03'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Online Room & Dormitory Booking, Payment & Check-In Flow (Sequence)',
+    story:
+      'Guarantee zero double-bookings across concurrent online guests, `3.6` Front Desk walk-ins, and `3.3` Gurukulam cohort reservations using exact interval math, DB row-level locking, and expiring payment holds.',
+    rules:
+      '- **Half-Open Date Interval Math:** Stay dates use `[check_in_date, check_out_date)` so morning checkout and afternoon check-in on the same date never falsely collide.\n- **Transactional Row Locking (`SELECT ... FOR UPDATE`):** Lock target `FACILITY_BEDS` row(s) before inserting `AwaitingApproval`, `AwaitingPayment`, `Confirmed`, or `Booked` bookings; check zero overlap against active bookings and `FACILITY_BLACKOUTS`.\n- **Payment Hold TTL:** Paid online bookings create a `20-minute` (`APP_SETTINGS`) hold (`hold_expires_at`). If `3.7 Finance` does not confirm payment before expiry, a background sweep marks the booking `Expired` and frees the bed automatically.\n- **Sub-Second Search SLA:** Availability search returns in `< 500 ms` p95 across 200+ beds using composite index `(bed_id, status, check_in_date, check_out_date)`.',
+    assumptions:
+      '- Same-day turnaround stays safe because `3.6` enforces housekeeping `Cleaning` clearance before actual check-in (`REQ-FD-06`).',
+    acceptanceCriteria: [
+      {
+        given: 'An online guest and a Front Desk receptionist simultaneously try to book the last bed in `Room A-101` for `2026-12-28` to `2026-12-30`',
+        when: 'Both transactions hit the DB concurrently',
+        then: 'Exactly one commits and the other receives HTTP 409 `bed_unavailable` with alternative available options',
+      },
+      {
+        given: 'An online guest starts payment checkout creating a 20-minute hold on `B1`, then closes the browser without paying',
+        when: 'The hold expiry worker ticks after 20 minutes',
+        then: 'The booking flips to `Expired` and `B1` immediately returns to public availability search',
+      },
+    ],
+    techNotes:
+      'Shared availability helper `facilities/availability.py` reused identically by `3.5` online API, `3.6` Front Desk check-in, and `3.3` Gurukulam block booking.',
+    owner: 'Surya',
+    tags: ['Phase 1', 'NFR'],
+  },
+  {
+    id: 'REQ-FAC-06',
+    title: 'Group / Family Stay Requests, Pre-Uploaded ID Proof & Minor Stay Consent',
+    area: '3.5 Facility & Resource Mgmt',
+    reqType: 'Functional',
+    level: 'L3',
+    priority: 'P1 Should',
+    status: 'In Review',
+    parentId: 'REQ-FAC-04',
+    dependsOn: ['REQ-MEM-12', 'REQ-PLAT-04'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Online Room & Dormitory Booking, Payment & Check-In Flow (Sequence)',
+    story:
+      'Allow families or visiting groups to book multiple rooms/beds online under one transaction while keeping each occupant linked to their own `member_id`, enforcing gender rules in dormitories, protecting pre-uploaded ID proofs, and requiring guardian consent for minors.',
+    rules:
+      '- **Separate Occupant Profiles:** Each adult/child occupant keeps their own `ROOM_BOOKINGS` row linked to `member_id` (plus `booked_by_member_id` for the booking organizer), supporting `REQ-MEM-12` minor/shared-phone profiles seamlessly.\n- **Gender-Segregated Dorm Enforcement:** Automatically split mixed-gender family requests across private family rooms OR matching `MenDorm` / `WomenDorm` / `OthersDorm` beds (blocking invalid gender assignments).\n- **Pre-Arrival ID Proof (Encrypted Private S3):** Optional upload (`Aadhaar`, `Driving License`, `Voter ID`, `Passport`) verified via magic bytes & size limits, stored encrypted in private S3 (`pre_id_proof_s3_key`) with masked Aadhaar only—auto-purged after statutory retention if booking is `Rejected`/`Expired`.\n- **Minor Consent & Meal Plan Opt-In:** Any stay including a minor (`< 18`) requires accompanying guardian consent & emergency phone; optional `meal_plan_opt_in` feeds advance meal forecasts into `3.6` Kitchen (`REQ-FD-08`).',
+    assumptions:
+      '- Original physical ID verification may still be performed by `3.6` reception on arrival per local hospitality regulations.',
+    acceptanceCriteria: [
+      {
+        given: 'A family books 1 male dorm bed and 2 female dorm beds online in one checkout with meal opt-in enabled',
+        when: 'All 3 beds pass validation and payment verifies',
+        then: '3 linked `ROOM_BOOKINGS` rows share `booked_by_member_id` and `finance_tx_ref`, gender matching succeeds, and Kitchen forecasts reflect 3 expected diners',
+      },
+      {
+        given: 'A booking attempts to place a male adult into `WomenDorm` or upload a spoofed `.exe` renamed `.jpg` ID proof',
+        when: 'FastAPI validates the request',
+        then: 'Both are rejected with HTTP 422 and zero files persist to S3',
+      },
+    ],
+    techNotes:
+      'Columns on `room_bookings`: `booked_by_member_id`, `pre_id_proof_s3_key`, `meal_plan_opt_in`. Reuses magic-byte upload validator from `thulir/uploads`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-FAC-07',
+    title: 'Online Stay Deposit / Payment, Non-80G Receipt & Approval Gate',
+    area: '3.5 Facility & Resource Mgmt',
+    reqType: 'Functional',
+    level: 'L3',
+    priority: 'P0 Must',
+    status: 'In Review',
+    parentId: 'REQ-FAC-04',
+    dependsOn: ['REQ-FIN-02', 'REQ-FIN-03', 'REQ-AUTHZ-03'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Online Room Booking & Stay Lifecycle (State Diagram)',
+    story:
+      'Route all online room deposits and stay charges through `3.7 Financial Management` (ICICI Eazypay online or cash/UPI offline) while enforcing non-80G tax compliance (`ACCOMMODATION_FEE`), optional manager approval, and audited free-stay waivers.',
+    rules:
+      '- **Single Money Owner (`3.7`):** `3.5` never handles gateway signatures or issues independent receipts; online checkout uses `donate.suct.in` / ICICI Eazypay (`REQ-FIN-02`) and records `finance_tx_ref` + synced `payment_status` (`NotRequired | Pending | Verified | Waived | Refunded`).\n- **Non-80G Accommodation Guardrail (`dec-3`):** Mandatory stay fees/deposits default to `is_80g_allowed = false` (`ACCOMMODATION_FEE`), instructing `3.7` to generate a **non-80G receipt**.\n- **Approval Gate First:** For rooms with `requires_approval = true`, request manager approval *before* redirecting the guest to pay—avoiding charging guests whose stay is later declined!\n- **Free / Waived Stays:** Sponsored, volunteer, or hardship stay waivers require `MAGARAGAM_MANAGER` Maker + `HEAD_TRUSTEE` / `TRUSTEE` Checker (`approval_requests`), preserving full `charge_amount_paise` visibility for reporting.',
+    assumptions:
+      '- Security deposit rules (if collected separately from stay charge) follow Open Decision `dec-5`.',
+    acceptanceCriteria: [
+      {
+        given: 'A guest requests a `requires_approval = true` paid room online',
+        when: 'They submit the booking request',
+        then: 'Status enters `AwaitingApproval` with NO payment taken yet; payment link dispatches ONLY after `MAGARAGAM_MANAGER` approves, and confirmation QR pass sends once `3.7` verifies payment',
+      },
+      {
+        given: 'A guest pays ₹800 online stay fee (`is_80g_allowed = false`)',
+        when: '`3.7 Finance` processes the verified ICICI Eazypay callback',
+        then: 'Booking flips to `Confirmed`, a non-80G receipt is issued (80G text omitted), and `finance_tx_ref` links immutably to `ROOM_BOOKINGS`',
+      },
+    ],
+    techNotes:
+      'Syncs with `3.7` hooks `on_finance_tx_verified(tx_ref)` and `on_finance_tx_refunded(tx_ref)`. Exact `BIGINT` paise throughout.',
+    owner: 'Surya',
+    tags: ['Phase 1', 'Compliance'],
+  },
+  {
+    id: 'REQ-FAC-08',
+    title: 'Booking Modifications, Cancellations, Reschedules, No-Show & Refund Policy',
+    area: '3.5 Facility & Resource Mgmt',
+    reqType: 'Functional',
+    level: 'L2',
+    priority: 'P1 Should',
+    status: 'In Review',
+    parentId: 'REQ-FAC-01',
+    dependsOn: ['REQ-FAC-04', 'REQ-FAC-05', 'REQ-FAC-07', 'REQ-AUTHZ-03'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Online Room Booking & Stay Lifecycle (State Diagram)',
+    story:
+      'Support smooth date/bed modifications, guest self-cancellations, admin cancellations (e.g., maintenance clash), no-show auto-release, and policy-driven refunds/credits routed safely through `3.7 Finance`.',
+    rules:
+      '- **Modification & Bed Upgrade:** Guests or staff may modify dates/room subject to live `REQ-FAC-05` availability; rate deltas settle or flag refund review via `3.7`.\n- **Guest & Admin Cancellation:** Compute applicable refund tier per Open Decision `dec-5` (e.g., full refund before cutoff, partial inside window, optional convert-to-donation with explicit consent); queue manual refund execution in `3.7` (Step-Up MFA) and release bed immediately.\n- **No-Show Auto-Release:** If a `Confirmed` online guest does not check in past configurable cutoff hour (e.g., `22:00 IST` on `check_in_date`), alert Reception & Guest first, then transition to `NoShow` and free the bed for waitlisted/walk-in guests.\n- **Full Auditability:** Never hard-delete cancelled/no-show bookings; retain reason, actor, timestamp, and financial resolution in `audit_logs`.',
+    assumptions:
+      '- Specific cutoff hours and partial refund percentages are finalized under Open Decision `dec-5`.',
+    acceptanceCriteria: [
+      {
+        given: 'A guest cancels a `Confirmed` paid online booking prior to the full-refund cutoff',
+        when: 'Cancellation executes',
+        then: 'Status becomes `Cancelled`, the bed returns immediately to live availability, a refund task queues in `3.7 Finance`, and an `EN | TA` confirmation sends to the guest',
+      },
+      {
+        given: 'A `Confirmed` booking passes `22:00 IST` on arrival day without checking in',
+        when: 'The no-show worker ticks',
+        then: 'Reception and guest receive an alert before the bed releases as `NoShow` with full audit trail',
+      },
+    ],
+    techNotes:
+      'Endpoints: `PATCH /api/v1/facilities/bookings/{id}`, `POST /api/v1/facilities/bookings/{id}/cancel`, `POST /api/v1/facilities/bookings/{id}/no-show`. Linked to `dec-5`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-FAC-09',
+    title: 'Hall & Venue Reservation Calendar (Events, Meetings & Programmes)',
+    area: '3.5 Facility & Resource Mgmt',
+    reqType: 'Functional',
+    level: 'L2',
+    priority: 'P0 Must',
+    status: 'In Review',
+    parentId: 'REQ-FAC-01',
+    dependsOn: ['REQ-FAC-02', 'REQ-AUTHZ-02'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Hall, Venue & Reusable Resource Reservation Flow (Sequence)',
+    story:
+      'Provide a conflict-free reservation calendar for SUCT halls, auditoriums, seminar rooms, and dining halls supporting `3.4` Events (`Annual Day`, `IT Council Workshop`, `AI Workshop`, `Sivaratri`), `3.3` Programmes (`Gurukulam Refreshment Camp`), and Trust meetings—including setup and teardown buffers.',
+    rules:
+      '- **Shared Calendar (`HALL_BOOKINGS`):** Displays hourly/daily/monthly timelines across all `room_category = Hall` spaces with color-coded status (`PendingApproval | Reserved | Completed | Cancelled`).\n- **Setup & Teardown Buffer Guard:** Conflict detection checks `[starts_at - setup_buffer_mins, ends_at + teardown_buffer_mins)` plus maintenance/blackout windows so back-to-back events always have turnaround time.\n- **Cross-Area Integration:** Links directly to `3.4` `EVENTS.venue_or_hall_ref` (`REQ-EVT-02`); moving/cancelling an event updates or releases its hall reservation automatically.\n- **Peak-Date Approval:** Reservations on Trust festival/peak dates route through `MAGARAGAM_MANAGER` / `HEAD_TRUSTEE` approval before locking `Reserved`.',
+    assumptions:
+      '- Outdoor lawn/mandapam spaces can be modeled as `Hall` records with `seating_capacity`.',
+    acceptanceCriteria: [
+      {
+        given: '`Auditorium-1` is reserved for `IT Council Workshop` `10:00–13:00` with 30-min setup & teardown buffers',
+        when: 'Another organizer tries to reserve `13:15–15:00`',
+        then: 'FastAPI rejects the booking with HTTP 409 naming the conflicting event and teardown buffer ending at `13:30`',
+      },
+      {
+        given: 'An event is cancelled in `3.4`',
+        when: 'Cancellation commits',
+        then: 'Its linked `HALL_BOOKINGS` slot releases automatically to `Cancelled` and becomes immediately bookable',
+      },
+    ],
+    techNotes:
+      'Table: `hall_bookings`. Endpoints: `GET /api/v1/facilities/halls/calendar`, `POST/PATCH /api/v1/facilities/halls/bookings`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-FAC-10',
+    title: 'Reusable Resources, Equipment & Asset Allocation',
+    area: '3.5 Facility & Resource Mgmt',
+    reqType: 'Functional',
+    level: 'L2',
+    priority: 'P1 Should',
+    status: 'In Review',
+    parentId: 'REQ-FAC-01',
+    dependsOn: ['REQ-FAC-09'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Hall, Venue & Reusable Resource Reservation Flow (Sequence)',
+    story:
+      'Track and allocate reusable Trust assets—projectors, PA/audio systems, wireless microphones, folding chairs, tables, tents, and spare bedding sets—preventing double-bookings and capturing issue/return condition checklists.',
+    rules:
+      '- **Asset Register (`FACILITY_RESOURCES`):** Unique `asset_tag`, name, category, `home_room_id`, and operational status (`Available | Reserved | InUse | Damaged | Maintenance | Retired`).\n- **Conflict-Checked Allocation (`RESOURCE_ALLOCATIONS`):** Reserve equipment alongside `HALL_BOOKINGS` (or standalone programme requests); reject overlapping windows or `Damaged`/`Maintenance`/`Retired` items.\n- **Issue & Return Checklist:** Record `checked_out_by`, `returned_to`, and `return_condition` (`Good | Damaged | Missing`). Marking `Damaged` automatically opens a `MAINTENANCE_WORK_ORDERS` ticket (`REQ-FAC-11`) and blocks reuse until repaired.\n- **Boundary vs Inventory (`3.8`):** Reusable non-consumable assets live here in `3.5`; consumable groceries/stationery/cleaning liquids live in `3.8 Inventory & Procurement`.',
+    assumptions:
+      '- Bulk identical items (e.g., 200 plastic chairs) may be tracked as grouped quantity-pool records in future if serial tagging is impractical.',
+    acceptanceCriteria: [
+      {
+        given: 'Projector `PRJ-02` is already allocated to `AI Workshop` on Saturday `09:00–13:00`',
+        when: 'A Gurukulam coordinator requests `PRJ-02` for `11:00–14:00` on the same Saturday',
+        then: 'Allocation fails with HTTP 409 naming the conflicting event and offers other `Available` projectors',
+      },
+      {
+        given: 'A wireless microphone returns marked `Damaged` after `Annual Day`',
+        when: 'Staff completes the return checklist',
+        then: 'The mic flips to `Maintenance`, blocks future reservations, and auto-creates a work order ticket in `REQ-FAC-11`',
+      },
+    ],
+    techNotes:
+      'Tables: `facility_resources`, `resource_allocations`. Endpoints: `GET/POST /api/v1/facilities/resources`, `POST /api/v1/facilities/resources/allocations`, `/return`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-FAC-11',
+    title: 'Facility Maintenance Requests, Work Orders & Auto-Blocking',
+    area: '3.5 Facility & Resource Mgmt',
+    reqType: 'Functional',
+    level: 'L2',
+    priority: 'P0 Must',
+    status: 'In Review',
+    parentId: 'REQ-FAC-01',
+    dependsOn: ['REQ-FAC-02', 'REQ-PLAT-04', 'REQ-NOTIF-01'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Facility Maintenance Work Order & Auto-Blocking Flow (Sequence)',
+    story:
+      'Enable staff and housekeeping to log plumbing, electrical, AC, furniture, or equipment defects with photos, route work orders to internal technicians or external vendors, auto-block affected rooms/beds/halls from booking, and link repair bills to `3.7 Finance`.',
+    rules:
+      '- **Work Order Lifecycle (`MAINTENANCE_WORK_ORDERS`):** `Open → InProgress → Completed → Closed`, unique `ticket_no`, `target_type` (`ROOM | BED | HALL | RESOURCE`), `severity` (`LOW | MEDIUM | HIGH | CRITICAL`), encrypted S3 photo, assigned staff/vendor, and completion notes.\n- **Safety Auto-Block:** Any `HIGH`/`CRITICAL` or habitability-impacting defect immediately sets the target room/bed/hall to `Maintenance` (blocking online `REQ-FAC-04` and `3.6` bookings) AND checks/flags any impacted future `Confirmed` bookings for relocation.\n- **Finance Expense Link (`3.7`):** External vendor repair invoices reference `3.7 Finance` expenses/payouts (Maker-Checker above spending limit) and store `cost_paise` for maintenance cost reporting.\n- **Safe Return-to-Service:** Closing a room/bed repair moves status from `Maintenance → Cleaning` (NOT directly `Active`); housekeeping verifies cleanliness before re-opening for guests.',
+    assumptions:
+      '- `CRITICAL` tickets (e.g., electrical hazard, water leak, fire equipment) alert `MAGARAGAM_MANAGER` and `HEAD_TRUSTEE` immediately.',
+    acceptanceCriteria: [
+      {
+        given: 'Housekeeping logs a `HIGH` AC failure ticket with a photo on `Room A-102` (which has a `Confirmed` online booking in 2 days)',
+        when: 'The ticket submits',
+        then: '`Room A-102` switches immediately to `Maintenance`, disappears from online search, flags the upcoming booking for manager relocation, and alerts `MAGARAGAM_MANAGER`',
+      },
+      {
+        given: 'The electrician finishes repairing `Room A-102` and manager closes the work order',
+        when: 'Status transitions to `Closed`',
+        then: 'The room moves to `Cleaning` (not yet bookable) until housekeeping clears it to `Active`',
+      },
+    ],
+    techNotes:
+      'Table: `maintenance_work_orders`. Endpoints: `GET/POST/PATCH /api/v1/facilities/maintenance`, `POST /api/v1/facilities/maintenance/{id}/close`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-FAC-12',
+    title: 'Facility Utilization, Occupancy, Revenue & Maintenance Analytics',
+    area: '3.5 Facility & Resource Mgmt',
+    reqType: 'Functional',
+    level: 'L2',
+    priority: 'P1 Should',
+    status: 'In Review',
+    parentId: 'REQ-FAC-01',
+    dependsOn: ['REQ-FAC-04', 'REQ-FAC-09', 'REQ-FAC-11', 'REQ-RPT-01'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Facility, Room Management & Online Booking Overview (L1)',
+    story:
+      'Provide Trust leadership and `MAGARAGAM_MANAGER` live visibility into room/bed occupancy, online vs walk-in vs cohort booking mix, hall/resource utilization, stay revenue vs maintenance cost (`3.7`), and repeat defect trends.',
+    rules:
+      '- **Core KPIs:** Room/bed occupancy % by building/category, booking source split (`OnlineSelfService | Visitor | GurukulamCohort | Event | Member`), avg length of stay, cancellation & no-show rate, hall hours booked vs idle, and maintenance MTTR + recurring defect hotspots.\n- **Financial Privacy Projection:** Stay fee totals & vendor maintenance spend (from `3.7`) display in exact ₹/paise ONLY to Trustee/Finance/authorized roles; operational managers see occupancy/utilization metrics.\n- **Async Exports:** Export occupancy ledgers, hall utilization, and maintenance logs via `report_export_jobs` with PII masked by default and formula neutralization.',
+    assumptions:
+      '- Computed via SQL `GROUP BY` aggregates with IST date / Indian FY (`Apr 1 – Mar 31`) presets.',
+    acceptanceCriteria: [
+      {
+        given: '`HEAD_TRUSTEE` opens Facility Analytics for `This FY`',
+        when: 'They filter by Building `MAIN-A` and `OnlineSelfService`',
+        then: 'Accurate occupancy %, online share, cancellation/no-show rate, stay revenue vs maintenance spend, and drill-down links render',
+      },
+      {
+        given: 'An event coordinator opens hall utilization stats',
+        when: 'FastAPI applies RBAC field projection',
+        then: 'Hall hours and conflict counts display cleanly while financial maintenance spend and guest PII stay hidden',
+      },
+    ],
+    techNotes:
+      'Feeds `3.13 Reporting & Analytics` (`REQ-RPT-01`). Endpoint: `GET /api/v1/facilities/analytics`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
+  {
+    id: 'REQ-MEM-14',
+    title: 'Universal Quick Member Lookup & Scan-to-Load (Member ID / QR / RFID)',
+    area: '3.2 People & Relationship Mgmt',
+    reqType: 'Functional',
+    level: 'L2',
+    priority: 'P0 Must',
+    status: 'In Review',
+    parentId: 'REQ-MEM-01',
+    dependsOn: ['REQ-MEM-04', 'REQ-MEM-10', 'REQ-AUTHZ-02'],
+    linkedDiagram: 'Core Services vs Shared Services (v2.1)',
+    linkedMermaid: 'Universal Member Quick Scan (Member ID / QR / RFID) Across Modules (Sequence)',
+    story:
+      'Provide ONE shared, ultra-fast Member Lookup & Scan-to-Load component (`Member ID` / `QR Code` / `RFID` / `NFC` / phone fallback) embedded across every operational screen—Thulir Student, Gurukulam, Programmes & Events, Birthday/Anniversary Wishes, Visitor Check-In, Room Booking, Donations, Certificates, and Member 360°—so staff can pull the right person record in under a second with zero duplicate entry.',
+    rules:
+      '- **Unified Backend Endpoint (`POST /api/v1/members/resolve-scan`):** Accepts `{ input, input_type?, context }` where `input_type` auto-detects `MEMBER_CODE` (`SUCT-MEM-YYYY-NNNN` + legacy `P`/`NP` alias), opaque signed `MEMBER_QR` (`members.qr_token`), `BOOKING_QR` (`room_bookings.qr_pass_token`), `EVENT_PASS_QR`, `RFID_UID` (`member_smart_cards.card_uid`), or `PHONE` fallback.\n- **Embedded Across ALL Key Modules (Shared `<MemberQuickScanBar />`):**\n  1. `THULIR` (`3.3`): Load student profile, status, fee payouts & Events tab (`REQ-THULIR-03`, `REQ-THULIR-18`).\n  2. `GURUKULAM` (`3.3`): Load participant enrolment, camp stay, attendance & guardian links (`REQ-GURUKULAM-10`).\n  3. `EVENT` (`3.3`/`3.4`): Register, mark attendance & view participation (`REQ-EVT-06`).\n  4. `WISHES` (`3.2`): Load DOB, wedding date, consent flags, bereavement pause & wish logs (`REQ-MEM-13`).\n  5. `VISITOR` (`3.6`): Prefill visitor check-in / check-out & gate pass (`REQ-FD-03`).\n  6. `ROOM_BOOKING` (`3.5`/`3.6`): Prefill walk-in booking OR convert `Confirmed` online stay via QR/Member/RFID (`REQ-FAC-04`).\n  7. `DONATION` (`3.7`): Prefill donor name, mobile, email, address ref & PAN/ID-on-file status in `RecordTab` (`REQ-FIN-03`, zero approval flow unchanged!).\n  8. `CERT` (`3.9`) & `MEMBER_360` (`3.2`): Load recipient for certificate issue or unified 360° timeline.\n- **Reader & Device Support:** Works seamlessly with USB-HID keyboard-wedge RFID/barcode scanners (burst-timing + `Enter` suffix detection), tablet/mobile camera QR scanning, WebNFC where supported, and manual keyboard typing.\n- **Security, Status Banners & RBAC Projection:** Opaque `qr_token` carries NO raw phone/Aadhaar; `Lost | Replaced | Deactivated` RFID cards fail immediately (`HTTP 409 card_deactivated` + `SCAN_CARD_REJECTED` audit); `Suspended`/`Deceased`/`is_minor` flags display prominent UI banners; response returns ONLY fields permitted by caller role + `context` (never raw Aadhaar or unauthorized donor totals); rate-limited + audited (`MEMBER_SCAN_RESOLVED`).\n- **Graceful Not-Found Fallback & Latency:** `< 300 ms` p95 DB lookup via indexed `member_code`, `qr_token`, and `card_uid`. If unassigned/not found, offers 1-click *Create Member* (`REQ-MEM-04`) or *Link RFID Card* (`REQ-MEM-10`, authorized roles only) without clearing screen context.',
+    assumptions:
+      '- Physical RFID cards are optional per member; any member without an RFID card resolves instantly via `SUCT-MEM-*`, digital Member QR (`portal.suct.in`), or phone lookup.',
+    acceptanceCriteria: [
+      {
+        given: 'An authorized staff user opens Thulir Student, Gurukulam, Events, Birthday/Wishes, Visitor Check-In, Room Booking, or Offline Donation Entry',
+        when: 'They scan a member’s `SUCT-MEM-*` code, signed Member QR, or active RFID card via `<MemberQuickScanBar />`',
+        then: '`POST /api/v1/members/resolve-scan` resolves the person in `< 300 ms` p95, returns ONLY fields authorized for that module context, and prefills/opens the screen automatically with `MEMBER_SCAN_RESOLVED` audited',
+      },
+      {
+        given: 'Someone scans a `Lost` or `Deactivated` RFID card at Reception or Donation desk',
+        when: '`resolve-scan` checks `MEMBER_SMART_CARDS`',
+        then: 'FastAPI rejects the scan with HTTP 409 `card_deactivated`, writes `SCAN_CARD_REJECTED` to `audit_logs`, displays a prominent alert banner, and blocks automatic form load',
+      },
+      {
+        given: 'A `THULIR_COORDINATOR` scans a member who has unrelated Trust donation history',
+        when: 'The scan resolves under `context = THULIR`',
+        then: 'Thulir-permitted fields load cleanly while donor totals, raw Aadhaar, and unrelated private remarks stay strictly omitted',
+      },
+    ],
+    techNotes:
+      'Backend: `suct-auth/backend/app/members/scan_router.py` (`POST /api/v1/members/resolve-scan`), indexed on `members.member_code`, `members.qr_token`, `member_smart_cards.card_uid`, `room_bookings.qr_pass_token`. Frontend: shared `components/MemberQuickScanBar.tsx`.',
+    owner: 'Surya',
+    tags: ['Phase 1'],
+  },
 ];
 
-const SPEC_SEED_VERSION = 'suct-specs-auth-only-v61';
+const SPEC_SEED_VERSION = 'suct-specs-reconciled-v70';
 
 const SPEC_ORDER = [
   "REQ-PLAT-01",
@@ -2741,6 +5805,17 @@ const SPEC_ORDER = [
   "REQ-MEM-01",
   "REQ-MEM-02",
   "REQ-MEM-03",
+  "REQ-MEM-09",
+  "REQ-MEM-04",
+  "REQ-MEM-05",
+  "REQ-MEM-06",
+  "REQ-MEM-12",
+  "REQ-MEM-07",
+  "REQ-MEM-13",
+  "REQ-MEM-08",
+  "REQ-MEM-11",
+  "REQ-MEM-10",
+  "REQ-MEM-14",
   "REQ-THULIR-01",
   "REQ-THULIR-17",
   "REQ-THULIR-02",
@@ -2754,14 +5829,89 @@ const SPEC_ORDER = [
   "REQ-THULIR-13",
   "REQ-THULIR-11",
   "REQ-THULIR-03",
+  "REQ-THULIR-18",
   "REQ-THULIR-14",
   "REQ-THULIR-04",
   "REQ-THULIR-10",
   "REQ-THULIR-15",
+  "REQ-GURUKULAM-01",
+  "REQ-GURUKULAM-02",
+  "REQ-GURUKULAM-03",
+  "REQ-GURUKULAM-04",
+  "REQ-GURUKULAM-05",
+  "REQ-GURUKULAM-06",
+  "REQ-GURUKULAM-07",
+  "REQ-GURUKULAM-08",
+  "REQ-GURUKULAM-09",
+  "REQ-GURUKULAM-10",
+  "REQ-GURUKULAM-15",
+  "REQ-GURUKULAM-11",
+  "REQ-GURUKULAM-14",
+  "REQ-GURUKULAM-12",
+  "REQ-GURUKULAM-13",
+  "REQ-EVT-01",
+  "REQ-EVT-02",
+  "REQ-EVT-11",
+  "REQ-EVT-03",
+  "REQ-EVT-04",
+  "REQ-EVT-12",
+  "REQ-EVT-05",
+  "REQ-EVT-10",
+  "REQ-EVT-06",
+  "REQ-EVT-07",
+  "REQ-EVT-08",
+  "REQ-EVT-09",
+  "REQ-FAC-01",
+  "REQ-FAC-02",
+  "REQ-FAC-03",
+  "REQ-FAC-04",
+  "REQ-FAC-05",
+  "REQ-FAC-06",
+  "REQ-FAC-07",
+  "REQ-FAC-08",
+  "REQ-FAC-09",
+  "REQ-FAC-10",
+  "REQ-FAC-11",
+  "REQ-FAC-12",
+  "REQ-FD-01",
+  "REQ-FD-02",
+  "REQ-FD-03",
+  "REQ-FD-04",
+  "REQ-FD-05",
+  "REQ-FD-06",
+  "REQ-FD-07",
+  "REQ-FD-11",
+  "REQ-FD-08",
+  "REQ-FD-12",
+  "REQ-FD-09",
+  "REQ-FD-10",
   "REQ-RPT-01",
   "REQ-RPT-03",
   "REQ-RPT-02",
-  "REQ-RPT-04"
+  "REQ-RPT-04",
+  "REQ-FIN-01",
+  "REQ-FIN-02",
+  "REQ-FIN-07",
+  "REQ-FIN-08",
+  "REQ-FIN-03",
+  "REQ-FIN-09",
+  "REQ-FIN-04",
+  "REQ-FIN-10",
+  "REQ-FIN-05",
+  "REQ-FIN-11",
+  "REQ-FIN-06",
+  "REQ-FIN-12",
+  "REQ-CERT-01",
+  "REQ-CERT-02",
+  "REQ-CERT-03",
+  "REQ-CERT-04",
+  "REQ-CERT-11",
+  "REQ-CERT-05",
+  "REQ-CERT-06",
+  "REQ-CERT-07",
+  "REQ-CERT-08",
+  "REQ-CERT-09",
+  "REQ-CERT-10"
 ];
 
 const PRESERVED_ON_REFRESH = [

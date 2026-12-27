@@ -29,8 +29,32 @@ export const OPEN_DECISIONS = [
   {
     id: 'dec-1',
     pillar: 'Money & Certificates',
-    question: 'What statutory format & eligibility rules apply to tax-related donation documents?',
-    options: 'Confirm with SUCT tax/legal advisor before locking receipt templates',
+    question: 'What statutory format & eligibility rules apply to tax-related donation documents (80G / Form 10BE)?',
+    options: 'Confirm with SUCT tax/legal advisor before locking receipt & Form 10BE templates',
+  },
+  {
+    id: 'dec-2',
+    pillar: 'People & Programmes',
+    question: 'What is the approved policy for minors without personal phones (guardian-linked profile) and age-18 login transition?',
+    options: 'Default: nullable-UNIQUE primary_phone + mandatory guardian_member_id until age 18 verified phone attach',
+  },
+  {
+    id: 'dec-3',
+    pillar: 'Events & Finance',
+    question: 'Can any paid event/workshop/camp fees qualify for 80G receipts, or are mandatory fees strictly non-80G?',
+    options: 'Default safe rule: mandatory fees = non-80G (is_80g_allowed = false); confirm with SUCT tax advisor',
+  },
+  {
+    id: 'dec-4',
+    pillar: 'Events & Finance',
+    question: 'What refund, date-transfer, or convert-to-donation SLA applies when a paid event is cancelled or a registrant withdraws?',
+    options: 'Confirm cutoff days, partial refund tiers, and default transfer/donation consent wording',
+  },
+  {
+    id: 'dec-5',
+    pillar: 'Facilities & Finance',
+    question: 'What online room booking approval mode, security deposit, no-show cutoff hour, and cancellation refund tiers apply?',
+    options: 'Confirm instant-confirm vs manager-approval rules per room type, Member vs Guest rates, and non-80G receipt text',
   },
 ];
 
