@@ -6,12 +6,13 @@ Tamil speech to text. Runs on your own computer; no graphics card needed.
   python transcribe.py my_audio_folder          every audio or video file in a folder
   python transcribe.py talk.mp3 --out results   choose where the text goes
 
-The text is saved as transcripts/<file name>.txt, one "[mm:ss] text" line per piece of speech.
+The text is saved as transcripts/<file name>.txt, in lines that start with their time, [mm:ss].
 See README.md for the one-time setup.
 
 How it works: the audio is cut at pauses into pieces of about 10 seconds, with a small margin so
 words at the edges aren't lost. AI4Bharat's IndicConformer model writes down each piece. Where
 there is speech but no words came out, that bit is transcribed a second time on its own.
+Punctuation comes from AI4Bharat's Cadence-Fast model together with the length of each pause.
 """
 
 import argparse
@@ -37,6 +38,11 @@ START = 5632            # not the 256 in the model's config.json, which its own 
 MAX_TOKENS_PER_STEP = 10
 MODEL_FILES = 377       # files needed; fewer means an interrupted download
 STATE_SHAPE = (2, 1, 640)
+
+PUNCT_ID = "ai4bharat/Cadence-Fast"
+PUNCT_VERSION = "8971c5011e4fba5dcfbcac52744587d7da605534"
+PAUSE_WEIGHT = (1, 2)   # extra chance of a mark: 1 + 2 x pause in seconds (tuned on hand-corrected text)
+MARKS = ["", ",", ".", "?"]
 
 MEDIA = {".mp3", ".wav", ".m4a", ".ogg", ".opus", ".flac", ".aac", ".wma", ".webm", ".mp4", ".mkv", ".mov", ".avi"}
 
@@ -149,8 +155,8 @@ def group(speech):
 
 
 def transcribe(engine, wav, progress=lambda done, total: None):
-    """Returns [(time in seconds, text)]."""
-    pieces, lines = group(engine.speech(wav)), []
+    """Returns every word in order: [(first time, word, last time)] in seconds."""
+    pieces, result = group(engine.speech(wav)), []
     for i, spans in enumerate(pieces):
         before = pieces[i - 1][-1][1] if i else 0
         after = pieces[i + 1][0][0] if i + 1 < len(pieces) else len(wav) / RATE
@@ -162,12 +168,88 @@ def transcribe(engine, wav, progress=lambda done, total: None):
             if sum(max(0, min(e, b) - max(s, a)) for s, e in spans) >= HOLE_S:
                 again = engine.words(wav, max(start, a - 0.2), min(end, b + 0.2))
                 extra += [w for w in again if a + 0.15 < w[0] < b - 0.1]
-        words = sorted(words + extra)
-
-        if words:
-            lines.append((spans[0][0], " ".join(w[1] for w in words)))
+        result += sorted(words + extra)
         progress(i + 1, len(pieces))
-    return lines
+    return result
+
+
+class Punctuation:
+    def __init__(self):
+        from huggingface_hub import snapshot_download
+        from safetensors.torch import load_file
+        from tokenizers import Tokenizer
+        from transformers import Gemma3TextConfig, Gemma3TextModel
+        from transformers.utils import logging
+        logging.set_verbosity_error()
+
+        want = dict(repo_id=PUNCT_ID, revision=PUNCT_VERSION, token=False,
+                    allow_patterns=["config.json", "model.safetensors", "tokenizer.json"])
+        try:
+            folder = Path(snapshot_download(**want, local_files_only=True))
+            if len(list(folder.iterdir())) < 3:
+                raise OSError
+        except OSError:
+            print("Downloading the punctuation model (1.1 GB, first time only) ...", flush=True)
+            try:
+                folder = Path(snapshot_download(**want))
+            except Exception as exc:
+                sys.exit("Could not download the punctuation model. Check your internet connection, or add "
+                         f"--no-punctuation.\nDetails: {type(exc).__name__}: {str(exc).splitlines()[0]}")
+
+        config = json.loads((folder / "config.json").read_text(encoding="utf-8"))
+        labels = [config["id2label"][str(i)] for i in range(len(config["id2label"]))]
+        self.columns = [[labels.index(x) for x in marks] for marks in (("O",), (",", ";", ":", "-"),
+                                                                       (".", "!", "...", "\u0964"), ("?",))]
+        for key in ("auto_map", "architectures", "model_type", "id2label", "label2id"):
+            config.pop(key, None)
+        config = Gemma3TextConfig(**config)
+        config.use_bidirectional_attention = True    # it looks at the words on both sides
+        config.sliding_window = 100_000
+        weights = load_file(folder / "model.safetensors")
+        self.model = Gemma3TextModel(config).eval()
+        self.model.load_state_dict({k[6:]: v for k, v in weights.items() if k.startswith("model.")},
+                                   assign=True)      # use the loaded weights as they are, not a second copy
+        self.weight, self.bias = weights["lm_head.1.weight"].float(), weights["lm_head.1.bias"].float()
+        self.tokenizer = Tokenizer.from_file(str(folder / "tokenizer.json"))
+
+    def marks(self, words, size=120, context=30):
+        """The mark to put after each word: "", ",", "." or "?". The words are never changed."""
+        out = [""] * len(words)
+        for i in range(0, len(words), size):
+            a, b = max(0, i - context), min(len(words), i + size + context)
+            text, ends = "", {}
+            for k in range(a, b):
+                text += words[k][1]
+                ends[len(text)] = k
+                text += " "
+            code = self.tokenizer.encode(text.rstrip())
+            with torch.no_grad():
+                hidden = self.model(input_ids=torch.tensor([code.ids])).last_hidden_state[0].float()
+                chance = (hidden @ self.weight.T + self.bias).softmax(-1).numpy()
+            for (_, end), row in zip(code.offsets, chance):
+                k = ends.get(end, -1)
+                if i <= k < i + size:
+                    pause = min(1.5, max(0, words[k + 1][0] - words[k][2])) if k + 1 < len(words) else 1.5
+                    score = [np.log(row[c].sum() + 1e-6) for c in self.columns]
+                    extra = PAUSE_WEIGHT[0] + PAUSE_WEIGHT[1] * pause
+                    out[k] = MARKS[int(np.argmax([score[0]] + [x + extra for x in score[1:]]))]
+        return out
+
+
+def layout(words, marks=None):
+    """Turn words into readable lines: a new line after a sentence or a long pause."""
+    lines, line, began = [], [], 0
+    for i, (start, word, end) in enumerate(words):
+        if not line:
+            began = start
+        line.append(word + (marks[i] if marks else ""))
+        last = i + 1 == len(words)
+        pause = 0 if last else words[i + 1][0] - end
+        ended = marks[i] in (".", "?") if marks else pause > 0.6
+        if last or pause > 3 or (ended and len(line) >= 8) or len(line) >= 40:
+            lines.append(f"[{stamp(began)}] {' '.join(line)}\n")
+            line = []
+    return "".join(lines)
 
 
 def stamp(seconds):
@@ -181,6 +263,7 @@ def main():
     ap = argparse.ArgumentParser(description="Tamil speech to text on your own computer")
     ap.add_argument("audio", nargs="+", type=Path, help="audio or video files, or folders of them")
     ap.add_argument("--out", type=Path, default=Path("transcripts"), help="folder for the text (default: transcripts)")
+    ap.add_argument("--no-punctuation", action="store_true", help="leave out full stops, commas and question marks")
     args = ap.parse_args()
 
     files = []
@@ -200,6 +283,7 @@ def main():
     import torch
 
     engine = Engine(download_model())
+    punctuation = None if args.no_punctuation else Punctuation()
     args.out.mkdir(parents=True, exist_ok=True)
     failed = 0
     for path in files:
@@ -207,15 +291,15 @@ def main():
         began = time.time()
         try:
             wav = load_audio(path)
-            lines = transcribe(engine, wav, lambda done, total: print(
+            words = transcribe(engine, wav, lambda done, total: print(
                 f"\r  {done * 100 // total}%", end="", flush=True))
         except ValueError as exc:
             print(f"  skipped: {exc}")
             failed += 1
             continue
         out = args.out / f"{path.stem}.txt"
-        out.write_text("".join(f"[{stamp(t)}] {text}\n" for t, text in lines), encoding="utf-8")
-        note = "" if lines else "  (no speech found)"
+        out.write_text(layout(words, punctuation.marks(words) if punctuation else None), encoding="utf-8")
+        note = "" if words else "  (no speech found)"
         print(f"\r  {len(wav) / RATE / 60:.1f} min of audio done in {(time.time() - began) / 60:.1f} min -> {out}{note}")
     sys.exit(1 if failed else 0)
 
