@@ -458,3 +458,21 @@ Updated this chat history file with the full session through Phase 1.
 
 - User to run dashboard and verify.
 - If approved: proceed with **Phase 2** (Excel import review/apply into SQLite + HDD scan diff review/apply workflow).
+
+---
+
+## User (new requirement, Dec 29 2026)
+
+I want to add one more requirement. I should be able to see the difference between two audio files to know the audio edits which have been made - like what changes were made to the file
+
+## Assistant
+
+Added the new **Audio edit diff / version comparison** requirement to `CATALOG_REQUIREMENTS.md`:
+
+- Goals updated: compare any two audio/video files to show what audio edits/changes were made.
+- New workflow section **8. Audio edit diff / version comparison**:
+  - Inputs: two cataloged files, or cataloged vs external file (read-only).
+  - Outputs: metadata diff (duration, sample rate, channels, codec/bitrate, loudness LUFS/RMS/peak, silence ratio), time-aligned waveform/spectrogram diff, detected edit/change ranges (silence trim, loudness/normalization, noise reduction, clipping/limiting/compression, inserted/deleted/replaced speech, fades, speed/re-encode), transcript diff when available, processing provenance (method/parameters/model/timestamp), and summary verdict.
+  - Behavior: read-only; saves comparison reports (JSON + Markdown/HTML, optional waveform images); confidence + manual-listen flags; supports same-length and trimmed/different-length versions via alignment; exposed from File detail, Catalog multi-select, and a dedicated **Audio Diff** tab.
+- Dashboard views updated with **Audio Diff tab**.
+- Phase 5 updated to **Duplicate intelligence + audio edit diff**.

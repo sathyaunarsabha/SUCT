@@ -1,4 +1,5 @@
-I will be working on different modules of a suite for a NGO (Sathya Unar Charitable Trust). 
+Lets begin. 
+My friend is working on different modules of a suite for a NGO (Sathya Unar Charitable Trust). 
 
 As part of that, I am going to build the member management module.
 
@@ -6,11 +7,175 @@ I will first share the requirements for this module.
 
 Lets prepare a plan and you can suggest me the options. 
 
-Based on architecture discussions, I want to maintain this module in such a way that it has a react front end for various management functionalities and a backend APIS that can be reused by other modules as well.
+I want to do it in two phases. First I want to collect data from different sources and make a clean data base. For this I will need inport facilities, duplicate detection and matching of records, ability to review the merges in gui. In future if I get updated data from a particular source I want to import the delta or detect new information from that source and review it in gui and then add it to data base.
 
-my requirements are 
+In phase 2 I want to create a requirement specification that I can share to my friend, who will add it to his efforts and vibe code the module to manage member information. 
 
-1. maintain the members information
+Based on architecture discussions I had with my friend, we want to maintain the member management module in such a way that it has a react front end for various management functionalities and a backend APIS that can be reused by other modules as well.
 
-our trust runs multiple programs Thulir, Gurukulam, Pattarai, Zoom meditations (free) , special meditations (paid)
+
+I will now share you more information now that can help to understand what kind of data sources and information we are talking about. 
+
+our NGO trust runs multiple programs like Thulir (scholarship program for undergraduation and above), Gurukulam (value education and personality development), Pattarai(Deep spiritual programs) , Mouna yogigal, Zoom general meditations (free meditation sessions) , special meditations (paid - once a week for registered participants, they can be people who are in pattarai)
+
+There are also some members who are called "Non pattarai", they are people who were not part of pattarai but wanted to participate and learn mediations. So we allocated ID numbers for them and they are joining zoom general meditations.
+
+Pattarai batches are following
+pattarai 1 in tirunelveli
+Pattarai 2 in tirunelveli
+pattarai 3 in tirunelveli
+pattarai 4 in tirunelveli
+pattarai 5 in tirunelveli
+pattarai 6 in kutralam
+pattarai 7 in kutralam
+
+Mouna yogigal is a meditation batch that is happening in magaragamm, magaragam is our own facility in tenkasi. It is similiar to pattarai batches. 
+
+In all these batches, the participants will attend the classes in weekends in the facility directly with our Guru.
+
+There are also donors of our trust (both online, bank transfer and cash donors)
+
+The are some scenarios that can help explain the membership characteristics of our trust. 
+
+A thulir student, may become a donor in future. Or become interested in spiritual program and can be allwed to join zoom session or become part of future batches.
+A donor can follow the same trend and become interested in spritiual aspects and reqeust to be part of a batch or become part of non pattarai.
+
+We received hard copy of member ship forms, many of whose applications to participate in spiritual program is not accepted and kept on hold.
+Because our facility has not scaled right now, we can handle only limited participants. At future date these membership forms may be looked at and accepted for non pattarai or future batch who can visit magaragam and attend the program.
+
+Magaram has visitors - some are office staff, some are maintainance staff. Their information also needs to be maintained
+
+Visitor management - any visitor to magaragam, should be able to show their QR code and enter the facility. 
+
+Event management - Magaragam has many events. Some events are for thulir students for a routine interaction or anniversary celebration etc. Some events are for gurukulam course. Some events are for all like gurupoornima celebration or new year celebration. Some events are called as Mounam which are deep silence programs which last typically for 1 week for selected members from pattarai / mouna yogigal. 
+We need to maintain if a member participated in a mounam batch. They will have first sitting (first level 1 week program) follwoed by second and third sitting. 
+
+Any member participation to these events is tracked via visitor management.
+When a person's qr code is scanned, we should have option to allow them to book rooms and tag them towards to a live ongoing event on that particular date. 
+
+We also need to maintain attendence of memebrs in zoom general meditations using the zoom integrator that helps to fetch the meeting attendence information and special meditations 
+
+If a memmber has donated (as a NGO providing a paid service is still in a grey area, we dont have GST, but we have licence for magaragam facility) for yearly subscription amount then they are allowed in the special sessions.
+For each pattarai the special session is schedule during  one day in a week . typically it was thursdays, but from 2027 it will be fridays. some months may have some sessions cancelled. 
+From 2027 non pattarai will not have special sessions. But they had special sessions earlier. 
+
+We need to maintain donor information and when the donor logs in to our portal they will be able to see the receipts to their donations and the corresponding form10BE that is generated by our auditing team. 
+the donor information comes in from our online payment gateway as well as from direct transfers to our bank account. Some donor information is maintained in a excel format which needs to be imported. 
+
+A member can be thulir, gurukulam, donor, visitor (non member or member who has come for visit to magaragam for any event), mounam participant, mouna yogi or pattarai / non pattarai member, staff / maintanance staff, trustee
+
+
+If you understand this so far, then I will share the data sources information for phase 1 and further requirements for phase1. you can give me recomendations / options and then we can proceed with next steps. 
+
+
+=================
+
+1. lets go with the first option 
+2. lets go with hybrid scoring and human review approach. 
+3. fine
+4. fastapi + sqllite is fine for phase 1
+5. sounds fine 
+
+1. Data sources for phase 1:
+
+a)
+G:\My Drive\ZoomSpecialSession\Zoom_Special_Session
+- Contains the special session information sheets. 
+
+Summar_* contains the summary of 2025 and 2026 years when we had special session program so far. 
+
+Planning_* contains the schedule. 
+
+Other sheets like Pattarai-1234 (combined information of 4 batches), pattarai-5 etc contain the follwoing information.
+
+Columns with Oct-2024 etc and with the cells contain P or empty, means they were present in the physical session that happened in that month in the corresponding faciltiy.
+
+ID column contains the ID which was allocated for them. 
+
+For some people two IDs was allocated by the team at Tirunelveli facility and also by our trust. this would be confusing. When I share the member sheet which has both IDs it would be clear. 
+
+A person can have two IDs allocated to them. This is bad but it was done by two teams working in parallel.
+One of those IDs will be mentioned in this sheets. If its not maatching any of these it needs to be highlighted. 
+
+Amount donated* column has the information fo the date when they donated 2500 rupees. 
+Two columnns would be there for 2025 and 2026.
+
+In future 2027 will be added, this information also has to be imported incrementally at later stage.
+
+b) gurukulam 2019 and 2022 details are in mysql database. each person will have a valid id
+
+c) thulir students data is in mysql database with multiple tables holding their information. each student will have a unique thulir ID
+
+d) G:\My Drive\Members List\UNIQUE DONOR LIST_Apr2025
+
+This has information about donors who transfer money to our trust's SBI account (via neft/rtgs/atm deposit/bank deposit)
+
+It has just a running number and name as per the SBI bank statement, address and document (Aadhar or pan) 
+
+we need to do match with the member data and find out closest match and then store their name as per the SBI bank statement along with their name as per the member data.
+
+the name as per SBI statement will be used in future to identify who donated from SBI statements.  this was done manually but can be done automatically once our member data cleanup or consolidation is completed. 
+
+e) G:\My Drive\Members List\MemberDetailsMasterSheet_ThulirGurukulamVolunteerPattarai.xlsx
+
+this has the master details , meaning a lot of information about members who had submitted physical forms with a lot of information. 
+
+you can ignore "gurukulam 2019" and "gurukulam 2022" sheets in this. 
+
+"Member" sheet contains the details of pattarai 1 to 7. 
+as I mentioned earlier our trust created a ID and tirunelveli or kutralam centers created ID as well.
+So "tirunelveli ID" column has the ID created by tirunelveli for batches 1to 5 and by kutralam for batches 6 and 7. 
+
+for some poeple either one may be blank. 
+
+This maynot have latest list of members as well. 
+
+The columns in the end show the relation ship links like spouse , children etc
+
+"Non pattarai" - this has details of non pattarai members.
+
+"new members wo id" - this has details fo people who submitted forms , but we have not created ID for them in non pattarai. They can be considered to be interested in spiritual program for future. 
+
+"doubts" - this has the comments entered by the person who compiled the data in to this sheet. you need to understand this. 
+
+f) G:\My Drive\Members List\MembersList.xlsx
+This is a more cleaner list of batches 1-7, non pattarai, mouna yogigal maintained by our trust and also has sheet maintained by tirutenveli in "TirunelveliSheetReference" - in this sheet the yellow background cells are matched with the list mainaitned by our trust 
+
+Each sheet "pattarai1" "pattarai2" etc has two ID columns, one created by trust and another created by tirunelveli or coutralam
+
+you need to match this data with e) 
+
+g)
+https://drive.google.com/drive/folders/1Nn9oEbx3pEYfzASYEBuaMn9uUKuk7rIA?usp=drive_link
+
+https://drive.google.com/drive/folders/1LEdSm4t2hxciNG7_ufMilmhPNsIBhrBA?usp=drive_link
+
+These google drive folders have images of the forms submitted. 
+I want you to parse it and check if any data from any of the forms are not entered in to e)
+
+h)
+This google sheet has the details of our volunteers. they maybe part of previous lists. need to match. 
+https://docs.google.com/spreadsheets/d/19H7DngiVBOGNKXplZguD3wAoxguE5Fk70t_o-JAYrGc/edit?gid=0#gid=0
+there are multiple sheets with information about different kind of volunteers
+
+2. Identifier formats:
+There are shared keys as I mentioned in 1. It is ID created by our trust and created by tirunelveli or coutralam centers. 
+for others we need to rely on informatino like name , mobile number etc
+
+3. all the data is in english. phone numbers are 10digit or it may have extension as +91
+
+4. its fine
+
+
+3. Data quality realities: 
+
+4. fast api + sqllite
+
+lets create a unique member ID for each member data. recomend options in which I can create this ID. I want the ID to indicate if the member originated from thulir or gurukulam etc. 
+
+I want to maintain relationships between members, or may become related in future via marriage etc. 
+
+Other than common relations like son/daughter,grandson,in-law,cousin,friend etc
+another relation could be a referre, someone who refered another person for a spiritual program or other program. 
+
 

@@ -1,0 +1,11 @@
+# Phase 1 — data cleanup tool
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+python-dotenv>=1.0.0
+openpyxl>=3.1.0
+httpx>=0.27.0
+
+# Google Drive API access (deferred to later in Phase 1)
+google-api-python-client>=2.100
+google-auth-httplib2>=0.2.0
+google-auth-oauthlib>=1.2.0
