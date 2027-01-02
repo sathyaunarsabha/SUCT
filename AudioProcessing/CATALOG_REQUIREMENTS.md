@@ -25,6 +25,7 @@ This is the source-of-truth plan for the catalog/dashboard workstream. It comple
 - Support “is this file/folder already in my database?” lookup.
 - Sync/append tagging information to Obsidian notes (vault path configurable).
 - Detect duplicates better than filename/size alone using **raw-audio comparison** and **transcription comparison**.
+- Compare any two audio/video files to show **what audio edits/changes were made** between them (see “Audio edit diff / version comparison” below).
 - Import/migrate existing Google Sheet status data.
 
 ## Non-goals (for initial phases)
@@ -242,7 +243,36 @@ User can select an input folder (inside or outside HDD root). App scans it and r
 - new files not present in catalog
 - optional action: import/copy records into catalog review queue
 
-### 8. Automation hooks (future phases)
+### 8. Audio edit diff / version comparison (feature)
+
+Goal: given two versions of a recording (e.g., original vs noise-reduced / normalized / regenerated / re-encoded / trimmed), show **what changed** so edits are transparent and reviewable.
+
+Inputs:
+- Any two cataloged files, or a catalog file vs an external file path (read-only comparison).
+- Common real use case: original on `D:\Ganesh anna` + derived/processed version created elsewhere (originals are never overwritten).
+
+Comparison outputs (as available from audio analysis):
+- **File/container metadata diff:** duration, sample rate, channels, codec/bitrate, size, loudness (LUFS/RMS/peak), dynamic range, silence ratio.
+- **Aligned waveform/spectrogram visual diff:** time-aligned waveforms and spectrograms with highlighted changed regions.
+- **Edit/change detection report:** time ranges where audio differs, with classification where feasible:
+  - added/removed or trimmed silence
+  - loudness/normalization gain changes
+  - noise reduction (noise floor/spectral changes)
+  - clipping/limiting or compression changes
+  - inserted/deleted/reordered or replaced speech segments
+  - fade-in/fade-out, speed change, re-encode/quality change
+- **Transcript diff (when transcripts exist):** text/segment diff to identify spoken-content edits (e.g., changed mantra/phrase, omitted/added content), with timestamps.
+- **Processing provenance:** if one file is a derived version of another, show recorded processing details (method, parameters, model/tool/version, timestamp, noise-improvement status/method) and link to the `jobs`/artifact lineage.
+- **Summary verdict:** e.g. “noise reduction only”, “loudness normalization + 12s trim at start”, “content changed at 03:14 — review”, “same audio, different container”.
+
+Behavior:
+- **Read-only:** never modifies/deletes either file; no automatic merge/overwrite.
+- Results saved as a comparison report (JSON + Markdown/HTML, optionally with waveform images) linked to both file records.
+- Confidence scores and “needs manual listen” flags for ambiguous differences.
+- Must work for both exact same-length processed versions and different-length/trimmed versions (via time alignment / DTW-style alignment where feasible).
+- Expose from: File detail (“Compare with another file”), Catalog multi-select (“Compare two files”), and a dedicated **Audio Diff** tab.
+
+### 9. Automation hooks (future phases)
 
 - Trigger transcription/tagging/fingerprint jobs for selected files or missing-status files.
 - Job progress, resumability, logs, and per-file errors.
@@ -258,6 +288,7 @@ Minimum views:
 - **Scan review:** diff queue (new/missing/moved/changed/duplicates) with approve/apply actions.
 - **Import review:** unmatched/ambiguous Google Sheet rows and folder-check results.
 - **Duplicates review:** candidate groups, scores, evidence, keep/ignore/mark actions.
+- **Audio Diff tab:** compare two audio files, show metadata/waveform/spectrogram/transcript diffs and detected edit summary; save comparison reports.
 - **Reports:** export CSV/JSON/Markdown (e.g., To Allocate, To Tag, missing-on-disk, duplicates, backup pending, needs noise improvement, received from Ganesh).
 - **Settings:** HDD root/signature, Obsidian vault path, status taxonomy/methods, scan/automation settings.
 
@@ -288,10 +319,11 @@ Minimum views:
 4. **Phase 4 — Automation**
    - Background jobs for hashing, transcription, auto-tagging.
    - Auto status updates and job dashboard.
-5. **Phase 5 — Duplicate intelligence**
+5. **Phase 5 — Duplicate intelligence + audio edit diff**
    - Audio fingerprinting + similarity search.
    - Transcript-similarity duplicate detection.
    - Duplicate review UI and evidence.
+   - Audio edit diff / version comparison (metadata, waveform/spectrogram, transcript diff, edit classification, provenance, comparison reports).
 
 ## Open inputs needed later (when starting implementation/import)
 

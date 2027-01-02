@@ -1,0 +1,9 @@
+ Frontend (member browse/review UI): http://127.0.0.1:5173
+- Backend API: http://127.0.0.1:8000
+- API docs (Swagger): http://127.0.0.1:8000/docs
+
+.\run-gui.cmd              # start + open browser
+.\run-gui.cmd -NoBrowser   # start without opening browser
+.\run-gui.cmd -Stop        # stop both servers
+
+
